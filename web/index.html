@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Echo Mini Emulator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23e8394a'/%3E%3Ccircle cx='5' cy='8' r='2' fill='%23fff'/%3E%3Ccircle cx='11' cy='8' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+<main>
+  <section class="player" aria-label="Lecteur">
+    <div class="shell">
+      <div class="keys">
+        <button data-key="0" class="power" title="Marche / arrêt (P)" aria-label="Marche arrêt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0"/></svg></button>
+        <button data-key="1" title="Moins (↓)" aria-label="Moins">−</button>
+        <button data-key="2" title="Plus (↑)" aria-label="Plus">+</button>
+        <button data-key="3" title="Lecture / OK (Entrée)" aria-label="Lecture">▶‖</button>
+        <button data-key="4" title="Menu (M)" aria-label="Menu">≡</button>
+        <button data-key="5" title="Retour (Échap)" aria-label="Retour">↩</button>
+      </div>
+      <div class="bezel">
+        <canvas id="screen" width="320" height="170"></canvas>
+        <p id="placeholder">Dépose un firmware pour démarrer</p>
+      </div>
+    </div>
+    <p class="hint">Clavier : <kbd>P</kbd> marche · <kbd>↓</kbd> moins · <kbd>↑</kbd> plus · <kbd>Entrée</kbd> lecture · <kbd>M</kbd> menu · <kbd>Échap</kbd> retour</p>
+    <section class="peripherals" aria-label="Périphériques">
+      <div class="peripheral">
+        <strong>Casque Bluetooth</strong>
+        <span id="bt-state">Non connecté</span>
+        <div class="peripheral-keys">
+          <button class="ghost" data-bt="previous" title="Morceau précédent" aria-label="Précédent" disabled>⏮</button>
+          <button class="ghost" data-bt="play" title="Lecture ou pause" aria-label="Lecture ou pause" disabled>⏯</button>
+          <button class="ghost" data-bt="next" title="Morceau suivant" aria-label="Suivant" disabled>⏭</button>
+        </div>
+      </div>
+      <div class="peripheral">
+        <strong>Sortie du son</strong>
+        <span id="audio-out">Jack</span>
+      </div>
+      <div class="peripheral">
+        <strong>Câble USB</strong>
+        <span id="usb-state">Débranché</span>
+        <div class="peripheral-keys"><button class="ghost" id="usb" aria-pressed="false">Brancher</button></div>
+      </div>
+    </section>
+    <section class="monitor" aria-label="Gestionnaire de tâches">
+      <h2>Gestionnaire de tâches <span id="clock"></span></h2>
+      <div id="charts" class="charts"></div>
+      <div class="tables">
+        <table>
+          <caption>Tâches</caption>
+          <thead><tr><th scope="col">Module</th><th scope="col">Cœur</th><th scope="col" class="num">CPU</th></tr></thead>
+          <tbody id="tasks"></tbody>
+        </table>
+        <table>
+          <caption>Matériel, par seconde</caption>
+          <tbody id="hardware"></tbody>
+        </table>
+        <table>
+          <caption>Bluetooth, dernières trames</caption>
+          <tbody id="bluetooth"></tbody>
+        </table>
+      </div>
+    </section>
+  </section>
+
+  <section class="panel" aria-label="Configuration">
+    <h1>Echo Mini Emulator</h1>
+
+    <label id="drop" class="drop" for="firmware">
+      <input id="firmware" type="file" accept=".img,.IMG" hidden>
+      <strong id="fw-name">Dépose un firmware .IMG</strong>
+      <span id="fw-info">ou clique pour le choisir</span>
+    </label>
+
+    <fieldset>
+      <legend>Modèle</legend>
+      <div class="segmented">
+        <label><input type="radio" name="model" value="8192" checked><span>8 Go · eMMC</span></label>
+        <label><input type="radio" name="model" value="512"><span>512 Mo · SD NAND</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Stockage</legend>
+      <div class="mount">
+        <div><strong>Mémoire interne</strong><span id="internal-info">Vide</span></div>
+        <label class="button">Dossier…<input id="internal" type="file" webkitdirectory hidden></label>
+        <button class="ghost" id="internal-clear" hidden>Retirer</button>
+      </div>
+      <div class="mount">
+        <div><strong>Carte microSD</strong><span id="sd-info">Pas de carte</span></div>
+        <label class="button">Dossier…<input id="sd" type="file" webkitdirectory hidden></label>
+        <button class="ghost" id="sd-clear" hidden>Retirer</button>
+      </div>
+      <p class="note">Tes dossiers restent en lecture seule. Les réglages sont gardés dans ce navigateur. La médiathèque l'est après une extinction propre (Redémarrer ou appui long sur marche/arrêt), pour ce même contenu.</p>
+    </fieldset>
+
+    <button id="restart" class="primary" disabled>Démarrer</button>
+    <button id="reset" class="reset">Effacer la sauvegarde et repartir de zéro</button>
+    <p id="message" role="status"></p>
+
+    <dl class="stats">
+      <div><dt>Vitesse</dt><dd id="speed">–</dd></div>
+      <div><dt>Instructions</dt><dd id="count">–</dd></div>
+      <div><dt>Sauvegarde</dt><dd id="saved">Automatique</dd></div>
+      <div><dt>Son</dt><dd id="sound">En attente</dd></div>
+      <div><dt><label for="volume">Volume PC</label></dt><dd><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></dd></div>
+    </dl>
+  </section>
+</main>
+<script>
+  // Browsers block workers and audio on file:// pages: say so before anything fails.
+  if (location.protocol === 'file:') {
+    document.body.innerHTML = '<main><section class="panel"><h1>Echo Mini Emulator</h1>'
+      + '<p>Cette page doit être servie en HTTP : le navigateur bloque le Worker et l’audio quand on ouvre le fichier directement.</p>'
+      + '<p>Dans le dossier du projet, lance <code>./serve.sh</code>, puis ouvre '
+      + '<a href="http://127.0.0.1:8123">http://127.0.0.1:8123</a>.</p></section></main>';
+    throw new Error('page ouverte en file://');
+  }
+</script>
+<script src="app.js?v=21"></script>
+<script src="monitor.js?v=17"></script>
+</body>
+</html>

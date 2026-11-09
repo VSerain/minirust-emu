@@ -1,0 +1,5 @@
+target/
+*.IMG
+web/echo.wasm
+out/
+firmware/src/stock/

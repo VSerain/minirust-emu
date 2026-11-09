@@ -1,0 +1,8 @@
+[package]
+name = "echo-core"
+version = "0.1.0"
+edition = "2021"
+description = "Hardware emulator for the Rockchip RKnano based Snowsky Echo Mini"
+
+[lib]
+path = "src/lib.rs"
