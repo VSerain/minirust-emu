@@ -3,3 +3,5 @@ target/
 web/echo.wasm
 out/
 firmware/src/stock/
+# Notice de mise à jour de Snowsky, gardée en local
+Read me.txt
