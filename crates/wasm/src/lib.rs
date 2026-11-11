@@ -83,6 +83,17 @@ pub extern "C" fn echo_forget_user_volume() {
     }
 }
 
+/// Sets the real-time clock, in seconds since 2000-01-01 (local time).
+#[no_mangle]
+pub extern "C" fn echo_set_rtc(seconds: f64) {
+    if let Some(m) = machine() {
+        let now = m.soc.seconds;
+        if let Some(rtc) = m.soc.i2c1.rtc.as_mut() {
+            rtc.set(seconds as i64, now);
+        }
+    }
+}
+
 /// Plugs or unplugs the USB cable.
 #[no_mangle]
 pub extern "C" fn echo_usb(plugged: u32) {

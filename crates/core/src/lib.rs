@@ -11,5 +11,6 @@ pub mod mmc;
 pub mod monitor;
 pub mod mpeg_window;
 pub mod panel;
+pub mod rtc;
 pub mod soc;
 pub mod vfat;

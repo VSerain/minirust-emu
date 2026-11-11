@@ -1,5 +1,7 @@
 // Runs the emulator off the main thread. FileReaderSync lets the firmware's
 // sector reads pull file contents synchronously from the chosen folders.
+/// From 1970-01-01 to 2000-01-01, the clock chip's epoch.
+const SECONDS_1970_TO_2000 = 946684800;
 const SLICE = 200000;
 const RUN_MS = 12;
 const MAX_CPI = 12;
@@ -183,6 +185,9 @@ async function boot({ firmware, model, internal, sd, sdSectors, firmwareId, volu
   emulated0 = 0;
   cpi = 3;
   wasm.echo_set_cpi(cpi);
+  // The player's clock chip starts at the computer's local time.
+  const now = new Date();
+  wasm.echo_set_rtc(now.getTime() / 1000 - now.getTimezoneOffset() * 60 - SECONDS_1970_TO_2000);
   running = true;
   lastFrame = 0;
   postMessage({ type: 'booted', restored: Boolean(settings?.length) });

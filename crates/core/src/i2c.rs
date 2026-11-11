@@ -1,6 +1,8 @@
-//! Rockchip I2C master with the two CS43131 DACs on its bus. Each chip drives
-//! one audio channel. A write is [address][MAP 23:16][15:8][7:0][control][data...].
+//! Rockchip I2C master. I2C0 carries the two CS43131 DACs, each driving one audio channel:
+//! a write is [address][MAP 23:16][15:8][7:0][control][data...]. I2C1 carries the real-time
+//! clock (see `rtc`).
 
+use crate::rtc::{self, Rtc};
 use std::collections::BTreeMap;
 
 const IPD_TX_DONE: u32 = 0x04;
@@ -11,6 +13,9 @@ const IPD_NAK: u32 = 0x40;
 const CON_START: u32 = 0x08;
 const CON_STOP: u32 = 0x10;
 const MAP_HEADER: usize = 4;
+/// MRXRADDR: register sent before a read, when its bit 24 is set.
+const MRXRADDR: usize = 0x0C / 4;
+const ADDRESS_VALID: u32 = 1 << 24;
 
 /// Bus addresses of the left and right DAC, with the R/W bit clear.
 pub const DAC_ADDRESSES: [u8; 2] = [0x60, 0x66];
@@ -86,9 +91,13 @@ pub struct I2c {
     pub transfers: u64,
     /// Raised after any DAC register write, so gains can be refreshed.
     pub dirty: bool,
+    pub rtc: Option<Rtc>,
+    /// Emulated seconds, kept up to date by the SoC for the clock.
+    pub now: f64,
 }
 
 impl I2c {
+    /// I2C0 has the DACs, I2C1 the clock.
     pub fn new(has_dacs: bool) -> I2c {
         I2c {
             regs: [0; 8],
@@ -100,6 +109,8 @@ impl I2c {
             log: Vec::new(),
             transfers: 0,
             dirty: false,
+            rtc: (!has_dacs).then(Rtc::new),
+            now: 0.0,
         }
     }
 
@@ -154,6 +165,13 @@ impl I2c {
         self.transfers += 1;
         let bytes: Vec<u8> = (0..count.min(32)).map(|i| (self.tx[i / 4] >> ((i % 4) * 8)) as u8).collect();
         let Some(address) = bytes.first().copied() else { return };
+        if address == rtc::ADDRESS {
+            if let Some(clock) = self.rtc.as_mut() {
+                clock.receive(&bytes[1..], self.now);
+                self.ipd |= IPD_TX_DONE;
+                return;
+            }
+        }
         match self.dac_index(address) {
             Some(i) => {
                 let mut log = core::mem::take(&mut self.log);
@@ -169,6 +187,20 @@ impl I2c {
     fn receive(&mut self, count: usize) {
         self.transfers += 1;
         let address = self.regs[0x08 / 4] as u8;
+        let register = self.regs[MRXRADDR];
+        if address & 0xFE == rtc::ADDRESS {
+            if let Some(clock) = self.rtc.as_mut() {
+                if register & ADDRESS_VALID != 0 {
+                    clock.point(register as u8);
+                }
+                self.rx = [0; 8];
+                for n in 0..count.min(32) {
+                    self.rx[n / 4] |= (clock.send(self.now) as u32) << ((n % 4) * 8);
+                }
+                self.ipd |= IPD_RX_DONE;
+                return;
+            }
+        }
         match self.dac_index(address) {
             Some(i) => {
                 self.rx = [0; 8];

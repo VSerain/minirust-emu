@@ -283,7 +283,10 @@ impl Soc {
             MAILBOX_BASE => self.mailbox.read(off),
             UART1_BASE => self.bluetooth.read(off),
             I2C0_BASE => self.i2c0.read(off),
-            I2C1_BASE => self.i2c1.read(off),
+            I2C1_BASE => {
+                self.i2c1.now = self.seconds;
+                self.i2c1.read(off)
+            }
             I2S1_BASE if off == 0x20 => 0, // CLR bits clear themselves
             CRU_BASE if off == 4 || off == 0x14 => {
                 // PLL control words: bit 10 reports lock.
@@ -346,7 +349,10 @@ impl Soc {
             }
             UART1_BASE => self.bluetooth.write(off, v, self.cycles),
             I2C0_BASE => self.i2c0.write(off, v),
-            I2C1_BASE => self.i2c1.write(off, v),
+            I2C1_BASE => {
+                self.i2c1.now = self.seconds;
+                self.i2c1.write(off, v)
+            }
             I2S1_BASE if off == 0x24 => self.i2s_sample(v),
             CRU_BASE if off == 0x20 && v >> 16 & 0x7F == 0x7F => {
                 // I2S clock divider, with its write enable in the top half.

@@ -229,6 +229,8 @@ fn repl(m: &mut Machine) {
                 }
                 std::fs::write(f[1], o).unwrap();
             }
+            // rtc: print the clock, in seconds since 2000-01-01.
+            Some("rtc") => note = format!(" {}", m.soc.i2c1.rtc.as_ref().unwrap().seconds(m.soc.seconds)),
             Some("quit") | None => break,
             Some(other) => note = format!(" unknown {other}"),
         }
@@ -236,6 +238,13 @@ fn repl(m: &mut Machine) {
         writeln!(out, "ok{note}").unwrap();
         out.flush().unwrap();
     }
+}
+
+/// `YYYY-MM-DDTHH:MM:SS` to seconds since 2000-01-01.
+fn parse_date(text: &str) -> Option<i64> {
+    let f: Vec<i64> = text.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).map(|s| s.parse().ok()).collect::<Option<_>>()?;
+    let [year, month, day, hour, minute, second] = f[..] else { return None };
+    Some(echo_core::rtc::to_seconds(year, month, day, hour, minute, second))
 }
 
 fn main() {
@@ -258,6 +267,11 @@ fn main() {
     if let Some(i) = args.iter().position(|a| a == "--seed-save") {
         let d = std::fs::read(&args[i + 1]).unwrap();
         for (k, c) in d.chunks(512).enumerate() { m.soc.emmc.disk.write(0x42000 + k as u32, c); }
+    }
+    // --rtc 2026-11-11T15:30:00: time of the real-time clock at power on (default 2026-01-01 12:00).
+    if let Some(i) = args.iter().position(|a| a == "--rtc") {
+        let seconds = parse_date(&args[i + 1]).expect("--rtc AAAA-MM-JJTHH:MM:SS");
+        m.soc.i2c1.rtc.as_mut().unwrap().set(seconds, 0.0);
     }
     if let Some(i) = args.iter().position(|a| a == "--sd") {
         let (b, src) = folder(&args[i + 1], "SD");
