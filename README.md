@@ -118,3 +118,10 @@ Rien de ce dépôt n'a encore tourné sur du matériel. Les points inconnus sont
 - `firmware/decoders/` contient un décodeur FLAC en Rust, testé contre ffmpeg sur PC.
 - Les parcours de `tools/explore.py` et les planches de `tools/sheet.py` servent à comparer
   le firmware libre à l'original dans l'émulateur.
+- `tools/perfdiff.py ORIGINAL.IMG NOTRE.IMG --internal DOSSIER` compare l'usage du processeur
+  et de la mémoire sur les mêmes actions (démarrage, accueil, lecture écran allumé ou éteint,
+  pause, menus), à durée égale : temps où chaque cœur travaille, fréquence, réveils, accès au
+  stockage, RAM.
+- `tools/hwdiff.py` compare l'état laissé dans le matériel (horloges, resets, broches), et la
+  commande `warnings` de l'émulateur signale un périphérique utilisé sans sa broche ou son
+  horloge.

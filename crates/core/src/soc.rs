@@ -110,6 +110,12 @@ pub struct Soc {
     /// player they may fault or do nothing, where the emulator keeps the value. Per (core,
     /// address): code address of the first one, reads, writes.
     pub unknown: BTreeMap<(u8, u32), (u32, u64, u64)>,
+    /// State of the registers written through a mask (GRF pin functions, CRU clock gates
+    /// and resets): the top half picks the bits, the bottom half gives them.
+    pub masked: BTreeMap<u32, u16>,
+    /// Peripherals used while the real chip would not let them work: pin left as GPIO,
+    /// clock gated. The emulator runs them anyway; see `check_hardware`.
+    pub warnings: std::collections::BTreeSet<&'static str>,
     pub gpio: [Gpio; 3],
     pub emmc: Mmc,
     pub sd: Mmc,
@@ -204,6 +210,8 @@ impl Soc {
             access: BTreeMap::new(),
             log: Vec::new(),
             unknown: BTreeMap::new(),
+            masked: BTreeMap::new(),
+            warnings: std::collections::BTreeSet::new(),
         }
     }
 
@@ -699,6 +707,39 @@ impl Soc {
         false
     }
 
+    fn masked_bits(&self, a: u32) -> u16 {
+        self.masked.get(&a).copied().unwrap_or(0)
+    }
+
+    /// Track masked registers, and note the uses the real chip would refuse. Gates count as
+    /// open until written, GRF pins as GPIO (their state after reset).
+    fn check_hardware(&mut self, a: u32, v: u32) {
+        if (GRF_BASE..GRF_BASE + 0x100).contains(&a) || (CRU_GATES..CRU_RESETS_END).contains(&a) {
+            let mask = (v >> 16) as u16;
+            let old = self.masked_bits(a);
+            self.masked.insert(a, old & !mask | v as u16 & mask);
+            if a == CRU_BASE + 0xCC && mask & 4 != 0 && v & 4 == 0 && self.masked_bits(CRU_BASE + 0x8C) & 0x1FF != 0 {
+                self.warnings.insert("coeur 1 demarre sans l'horloge de sa RAM (CRU 0x8C bits 0-8)");
+            }
+            return;
+        }
+        let problem = match a {
+            // Panel commands only: pixels are too frequent to check.
+            _ if a == VOP_BASE + 0x28 => (self.masked_bits(GRF_BASE + 0x08) != 0x5555 || self.masked_bits(GRF_BASE + 0x0C) & 0xF != 5)
+                .then_some("ecran utilise sans ses broches de bus (GRF 0x08 / 0x0C, GPIO0.16-25)"),
+            PWM_CONTROL if v & PWM_ENABLE != 0 => (self.masked_bits(GRF_BASE + 0x40) >> 8 & 3 != 1)
+                .then_some("retroeclairage sans sa broche PWM (GRF 0x40, GPIO2.4)"),
+            _ if a == I2S1_BASE + 0x1C && v & 1 != 0 => (self.masked_bits(CRU_BASE + 0x84) & 0b1101 != 0)
+                .then_some("I2S lancee sans ses horloges (CRU 0x84 bits 0, 2, 3)"),
+            _ if a == ADC_BASE + 8 && v & 0x10 != 0 => (self.masked_bits(CRU_BASE + 0x80) & 1 << 10 != 0)
+                .then_some("SARADC lance sans son horloge (CRU 0x80 bit 10)"),
+            _ => None,
+        };
+        if let Some(problem) = problem {
+            self.warnings.insert(problem);
+        }
+    }
+
     /// Count an access outside the known blocks; a firmware walking through memory would add
     /// one entry per word, so the list stops growing at `UNKNOWN_LIMIT` addresses.
     fn note_unknown(&mut self, core: u8, a: u32, write: bool) {
@@ -758,6 +799,7 @@ impl Soc {
             e.1 += 1;
             e.2 = v;
         }
+        self.check_hardware(a, v);
         if !self.model_write(a, v) {
             self.regs.insert(a, v);
         }
@@ -768,6 +810,10 @@ impl Soc {
 }
 
 const UNKNOWN_LIMIT: usize = 4096;
+const GRF_BASE: u32 = 0x5001_0000;
+/// CRU clock gates, then soft resets: a set bit stops the clock or holds the block.
+const CRU_GATES: u32 = CRU_BASE + 0x80;
+const CRU_RESETS_END: u32 = CRU_BASE + 0xD0;
 
 /// 64 KB blocks outside the RAM that the stock firmware reads or writes, so that exist on
 /// the real player. Anything else reads 0 and drops writes, instead of keeping them as a

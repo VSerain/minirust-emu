@@ -66,6 +66,19 @@ fn repl(m: &mut Machine) {
             Some("run") => {
                 m.run(f[1].parse().unwrap());
             }
+            // wait SECONDS: run for that much emulated time, whatever the clock and the sleeps.
+            Some("wait") => run_for(m, f[1].parse().unwrap()),
+            // hold KEY SECONDS: press a key for that much emulated time, then release it.
+            Some("hold") => {
+                let k = echo_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
+                m.set_key(k, true);
+                run_for(m, f[2].parse().unwrap());
+                m.set_key(k, false);
+            }
+            // pc: where core 0 is, and whether it sleeps.
+            Some("pc") => note = format!(" {:08x} {:?}", m.cpu0.r[15], m.cpu0.halt),
+            // usage: cumulated counters since power on, as JSON (see tools/perfdiff.py).
+            Some("usage") => note = format!(" {}", usage_json(&m)),
             Some("press") => {
                 let k = echo_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
                 m.set_key(k, true);
@@ -229,6 +242,8 @@ fn repl(m: &mut Machine) {
                 }
                 std::fs::write(f[1], o).unwrap();
             }
+            // warnings: peripherals used in a way the real chip would refuse (see check_hardware).
+            Some("warnings") => note = m.soc.warnings.iter().map(|w| format!(" | {w}")).collect(),
             // rtc: print the clock, in seconds since 2000-01-01.
             Some("rtc") => note = format!(" {}", m.soc.i2c1.rtc.as_ref().unwrap().seconds(m.soc.seconds)),
             Some("quit") | None => break,
@@ -238,6 +253,33 @@ fn repl(m: &mut Machine) {
         writeln!(out, "ok{note}").unwrap();
         out.flush().unwrap();
     }
+}
+
+/// Run until `seconds` more of emulated time have passed, or the firmware crashes.
+fn run_for(m: &mut Machine, seconds: f64) {
+    let end = m.soc.seconds + seconds;
+    while m.soc.seconds < end {
+        if m.run(100_000) == 0 || m.cpu0.halt == echo_core::cpu::Halt::Crashed {
+            break;
+        }
+    }
+}
+
+/// Cumulated usage counters, for comparing firmwares over the same emulated time.
+fn usage_json(m: &Machine) -> String {
+    let u = &m.usage;
+    let s = &m.soc;
+    let resident_kb = |ram: &[u8]| ram.chunks(1024).filter(|c| c.iter().any(|b| *b != 0)).count();
+    // Clock gates written open (a set bit stops a clock), over the 8 gate registers.
+    let open_clocks: u32 = (0..8).map(|i| s.masked.get(&(0x4018_0080 + 4 * i)).map_or(16, |v| v.count_zeros())).sum();
+    format!(
+        "{{\"seconds\":{:.4},\"busy0\":{:.4},\"busy1\":{:.4},\"core1_on\":{:.4},\"mhz_seconds\":{:.2},\"busy_mcycles\":{:.2},\"backlight\":{:.4},\"instr0\":{},\"instr1\":{},\"irq\":{},\"reads\":{},\"writes\":{},\"frames\":{},\"dma\":{},\"mail\":{},\"i2c\":{},\"audio\":{},\"ram0_kb\":{},\"ram1_kb\":{},\"open_clocks\":{},\"mhz\":{}}}",
+        u.seconds, u.busy0, u.busy1, u.core1_on, u.mhz_seconds, u.busy_mcycles, u.backlight,
+        m.cpu0.instret, m.cpu1.instret, m.cpu0.interrupts + m.cpu1.interrupts,
+        s.emmc.disk.reads + s.sd.disk.reads, s.emmc.disk.writes + s.sd.disk.writes, s.panel.frames,
+        s.dmacs[0].transfers + s.dmacs[1].transfers, s.mailbox.messages, s.i2c0.transfers + s.i2c1.transfers,
+        s.audio_samples, resident_kb(&s.ram0), resident_kb(&s.ram1), open_clocks, s.cpu_hz / 1_000_000,
+    )
 }
 
 /// `YYYY-MM-DDTHH:MM:SS` to seconds since 2000-01-01.

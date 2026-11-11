@@ -13,8 +13,10 @@ const SAVE_LBA: u32 = 0x42000;
 const SAVE_SECTORS: u32 = 16;
 const SAVE_SEED_LIMIT: u64 = 100_000_000;
 const BATCH: u64 = 32;
-/// Longest the power key stays held at start-up, however little the firmware executes.
-const BOOT_HOLD_SECONDS: f64 = 3.0;
+/// Longest the power key stays held at start-up, however little the firmware executes. The
+/// stock firmware is past its check by about 1.3 s; a firmware that sleeps would otherwise
+/// see the key held, and the other keys masked, for longer than a person holds it.
+const BOOT_HOLD_SECONDS: f64 = 1.5;
 /// Above this, SysTick is a free-running counter rather than a 10 ms tick.
 const MAX_TICK_RELOAD: u32 = 0x40_0000;
 const IRQ_EMMC: u32 = 3;
@@ -29,7 +31,25 @@ const IRQ_IMDCT: u32 = 7;
 const IRQ_SYNTH: u32 = 1;
 const IRQ_MAILBOX: u32 = 9;
 
+/// Where the time went since power on, for comparing firmwares: exact, unlike the
+/// sampled `Monitor`. Times in emulated seconds.
+#[derive(Default, Clone, Copy)]
+pub struct Usage {
+    pub seconds: f64,
+    /// Time each core spent executing, busy-waiting included, rather than asleep (WFI).
+    pub busy0: f64,
+    pub busy1: f64,
+    /// Time core 1 was out of reset.
+    pub core1_on: f64,
+    /// Integral of the core clock, in MHz × s: divided by `seconds`, the mean frequency.
+    pub mhz_seconds: f64,
+    /// Busy cycles of both cores, in millions: the work done, whatever the clock.
+    pub busy_mcycles: f64,
+    pub backlight: f64,
+}
+
 pub struct Machine {
+    pub usage: Usage,
     pub cpu0: Cpu,
     pub cpu1: Cpu,
     pub soc: Soc,
@@ -173,7 +193,7 @@ impl Machine {
         // The player only stays on if the power key is held through the
         // firmware's start-up check.
         soc.gpio[2].input |= POWER_KEY;
-        Ok(Machine { cpu0, cpu1: Cpu::new(1), soc, img, variant, core1_starts: 0, monitor: Monitor::new(), trace_core1: false, cycles_per_instruction: 1, flow1: Vec::new(), auto_power: true })
+        Ok(Machine { usage: Usage::default(), cpu0, cpu1: Cpu::new(1), soc, img, variant, core1_starts: 0, monitor: Monitor::new(), trace_core1: false, cycles_per_instruction: 1, flow1: Vec::new(), auto_power: true })
     }
 
     /// Run up to `n` instructions on core 0; stops early on a crash.
@@ -187,7 +207,9 @@ impl Machine {
             done += BATCH;
             let ticks = BATCH * self.cycles_per_instruction;
             self.soc.cycles += ticks;
-            self.soc.seconds += ticks as f64 / self.soc.cpu_hz as f64;
+            let dt = ticks as f64 / self.soc.cpu_hz as f64;
+            self.soc.seconds += dt;
+            self.account(dt);
             self.cpu0.tick_systick(ticks);
             self.cpu1.tick_systick(ticks);
             // SysTick is programmed for a 10 ms tick at the current clock.
@@ -221,6 +243,28 @@ impl Machine {
             }
         }
         done
+    }
+
+    #[inline(always)]
+    fn account(&mut self, dt: f64) {
+        let u = &mut self.usage;
+        let mhz = self.soc.cpu_hz as f64 / 1e6;
+        u.seconds += dt;
+        u.mhz_seconds += dt * mhz;
+        if self.cpu0.halt == Halt::Running {
+            u.busy0 += dt;
+            u.busy_mcycles += dt * mhz;
+        }
+        if self.cpu1.halt == Halt::Running {
+            u.busy1 += dt;
+            u.busy_mcycles += dt * mhz;
+        }
+        if self.cpu1.halt != Halt::Stopped {
+            u.core1_on += dt;
+        }
+        if self.soc.panel.backlight {
+            u.backlight += dt;
+        }
     }
 
     #[inline(always)]
