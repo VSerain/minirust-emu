@@ -4,7 +4,9 @@
 usage: explore.py TOUR.txt OUT_DIR IMG [echo-cli options...]
 Tour lines: `key_name[!][@N] [label]` (`!` long press, `@N` capture N million instructions
 after the release instead of the usual delay), `wait N` (millions of instructions), `audio FILE` (raw 16-bit
-stereo received by the DACs so far), `save FILE` (internal memory, for --load-state) or `# comment`.
+stereo received by the DACs so far), `touched FILE` (addresses outside the RAM accessed so far),
+`ramuse FILE` (which 4 KB pages of RAM hold data), `unknown FILE` (accesses outside the RAM
+and every block the stock firmware uses), `save FILE` (internal memory, for --load-state) or `# comment`.
 """
 import json, os, subprocess, sys, zlib, struct
 
@@ -59,8 +61,8 @@ def main():
         if word == 'save':
             send(f'save {rest.strip()}')
             continue
-        if word == 'audio':
-            send(f'audio {out}/{rest.strip()}')
+        if word in ('audio', 'touched', 'ramuse', 'unknown'):
+            send(f'{word} {out}/{rest.strip()}')
             continue
         if word == 'wait':
             send(f'run {int(float(rest.split()[0]) * 1000000)}')

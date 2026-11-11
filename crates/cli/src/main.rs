@@ -201,6 +201,34 @@ fn repl(m: &mut Machine) {
             Some("stats") => note = format!(" {} {}", m.cpu0.instret, m.cpu1.instret),
             // save FILE: write the internal memory, to boot again from it with --load-state.
             Some("save") => std::fs::write(f[1], m.soc.emmc.disk.export(0, u32::MAX)).unwrap(),
+            // touched FILE: every address outside the RAM read or written so far, with the code
+            // that did it; ramuse FILE: for each 4 KB of RAM, whether it holds anything.
+            Some("touched") => {
+                let mut o = String::new();
+                for (a, t) in &m.soc.touched {
+                    o += &format!("{a:08x} r={} w={} last={:08x} first_pc={:08x} last_pc={:08x}\n", t.reads, t.writes, t.last_write, t.first_pc, t.last_pc);
+                }
+                std::fs::write(f[1], o).unwrap();
+            }
+            // unknown FILE: accesses outside the RAM and every block the stock firmware uses.
+            Some("unknown") => {
+                let mut o = String::new();
+                for ((core, a), (pc, r, w)) in &m.soc.unknown {
+                    o += &format!("[{core}] {a:08x} r={r} w={w} first_pc={pc:08x}\n");
+                }
+                note = format!(" {}", m.soc.unknown.len());
+                std::fs::write(f[1], o).unwrap();
+            }
+            Some("ramuse") => {
+                let mut o = String::new();
+                for (base, ram) in [(echo_core::soc::RAM0_BASE, &m.soc.ram0), (echo_core::soc::RAM1_BASE, &m.soc.ram1)] {
+                    for (i, page) in ram.chunks(4096).enumerate() {
+                        let used = page.iter().any(|b| *b != 0);
+                        o += &format!("{:08x} {}\n", base + i as u32 * 4096, used as u8);
+                    }
+                }
+                std::fs::write(f[1], o).unwrap();
+            }
             Some("quit") | None => break,
             Some(other) => note = format!(" unknown {other}"),
         }

@@ -106,7 +106,10 @@ pub struct Soc {
     pub record: bool,
     pub access: BTreeMap<(u8, u32, u32), (u64, u64, u32)>,
     pub log: Vec<String>,
-    pub bad_access: u64,
+    /// Accesses outside the RAM and outside every block the stock firmware uses: on the real
+    /// player they may fault or do nothing, where the emulator keeps the value. Per (core,
+    /// address): code address of the first one, reads, writes.
+    pub unknown: BTreeMap<(u8, u32), (u32, u64, u64)>,
     pub gpio: [Gpio; 3],
     pub emmc: Mmc,
     pub sd: Mmc,
@@ -200,7 +203,7 @@ impl Soc {
             record: false,
             access: BTreeMap::new(),
             log: Vec::new(),
-            bad_access: 0,
+            unknown: BTreeMap::new(),
         }
     }
 
@@ -690,7 +693,26 @@ impl Soc {
         false
     }
 
+    /// Count an access outside the known blocks; a firmware walking through memory would add
+    /// one entry per word, so the list stops growing at `UNKNOWN_LIMIT` addresses.
+    fn note_unknown(&mut self, core: u8, a: u32, write: bool) {
+        if self.unknown.len() >= UNKNOWN_LIMIT && !self.unknown.contains_key(&(core, a)) {
+            return;
+        }
+        let e = self.unknown.entry((core, a)).or_insert((self.pc, 0, 0));
+        if write {
+            e.2 += 1;
+        } else {
+            e.1 += 1;
+        }
+    }
+
     fn mmio_read(&mut self, core: u8, a: u32) -> u32 {
+        if !known_block(a) {
+            // Nothing answers there: reads give 0, like missing memory.
+            self.note_unknown(core, a, false);
+            return 0;
+        }
         let v = match self.model_read(a) {
             Some(v) => v,
             None => self.regs.get(&a).copied().unwrap_or(0),
@@ -714,6 +736,11 @@ impl Soc {
 
     fn mmio_write(&mut self, core: u8, a: u32, v: u32) {
         let pc = self.pc;
+        if !known_block(a) {
+            // Nothing answers there: the write is lost.
+            self.note_unknown(core, a, true);
+            return;
+        }
         if self.record {
             let t = self.touched.entry(a).or_default();
             if t.reads == 0 && t.writes == 0 {
@@ -732,6 +759,23 @@ impl Soc {
             self.log.push(format!("[{core}] {pc:08x} W {a:08x} = {v:08x} @{:.4}", self.seconds));
         }
     }
+}
+
+const UNKNOWN_LIMIT: usize = 4096;
+
+/// 64 KB blocks outside the RAM that the stock firmware reads or writes, so that exist on
+/// the real player. Anything else reads 0 and drops writes, instead of keeping them as a
+/// lenient register file would.
+fn known_block(a: u32) -> bool {
+    matches!(
+        a >> 16,
+        0x0000 // boot ROM, read by the stock firmware
+            | 0x0106 | 0x0107 // core 1: LPC accelerator, its DMA
+            | 0x4003 | 0x4004 | 0x4005 | 0x4009 | 0x400B | 0x400C | 0x400D | 0x400F
+            | 0x4011 | 0x4012 | 0x4016 | 0x4017 | 0x4018
+            | 0x5001 | 0x5002 | 0x5003
+            | 0x6000 | 0x6001 | 0x6002 | 0x6003 | 0x6005 | 0x6007
+    )
 }
 
 /// The display and audio engines are far too busy to log.
