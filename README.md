@@ -84,7 +84,7 @@ l'origine, qui tournent sur le second cœur.
 
 Quelques différences sont voulues : médiathèque commune à la mémoire interne et à la carte,
 titres plutôt que noms de fichiers, listes `.m3u` dans la médiathèque. Les favoris, la
-suppression de fichiers et le formatage ont été retirés. La liste complète est dans
+suppression de fichiers, le formatage et la lecture de l'ALAC ont été retirés. La liste complète est dans
 `docs/ROADMAP_FIRMWARE.md`.
 
 L'image produite contient des éléments extraits du firmware d'origine (images, police,
