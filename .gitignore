@@ -5,3 +5,6 @@ out/
 firmware/src/stock/
 # Notice de mise à jour de Snowsky, gardée en local
 Read me.txt
+
+# Cache Python des outils
+__pycache__/
