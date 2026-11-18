@@ -157,6 +157,9 @@ pub struct Otg {
     /// Bytes the PC received on each IN endpoint after configuration, and waiting OUT data.
     pub received: [Vec<u8>; ENDPOINTS],
     pending_out: [VecDeque<Vec<u8>>; ENDPOINTS],
+    /// A packet already went to this OUT endpoint since the firmware last enabled it: the
+    /// controller takes one transfer per enable, not one per tick.
+    out_used: [bool; ENDPOINTS],
     /// (write?, offset, value, seconds) for each access, up to `LOG_LIMIT`.
     pub log: Vec<(bool, u32, u32, f64, u32)>,
     /// What the simulated PC saw, one line per event.
@@ -182,6 +185,7 @@ impl Default for Otg {
             bulk_out: None,
             received: Default::default(),
             pending_out: Default::default(),
+            out_used: [false; ENDPOINTS],
             log: Vec::new(),
             host_log: Vec::new(),
             now: 0.0,
@@ -315,6 +319,9 @@ impl Otg {
                     }
                 }
                 (_, Some((n, 0))) => {
+                    if v & EPENA != 0 {
+                        self.out_used[n] = false;
+                    }
                     let mut c = v & !(CNAK | SNAK | EPDIS);
                     if v & EPDIS != 0 {
                         c &= !EPENA;
@@ -475,8 +482,9 @@ impl Otg {
             Host::Configured => {
                 if let Some(ep) = self.bulk_out {
                     let ctl = self.reg(DOEPCTL + EP_STRIDE * ep as u32);
-                    if ctl & EPENA != 0 {
+                    if ctl & EPENA != 0 && !self.out_used[ep] {
                         if let Some(data) = self.pending_out[ep].pop_front() {
+                            self.out_used[ep] = true;
                             self.push_out(ep, data);
                         }
                     }

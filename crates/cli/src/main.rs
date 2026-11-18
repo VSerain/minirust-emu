@@ -250,6 +250,14 @@ fn repl(m: &mut Machine) {
                 let line = format!("{}\n", f[1..].join(" "));
                 m.soc.otg.send_to_device(line.as_bytes());
             }
+            // sendfile FILE: the PC sends these raw bytes on the USB serial port.
+            Some("sendfile") => {
+                let bytes = std::fs::read(f[1]).unwrap();
+                for chunk in bytes.chunks(512) {
+                    m.soc.otg.send_to_device(chunk);
+                }
+                note = format!(" {} octets", bytes.len());
+            }
             // usbhost FILE: what the simulated PC saw.
             Some("usbhost") => std::fs::write(f[1], m.soc.otg.host_log.join("\n")).unwrap(),
             // sdout: take the microSD card out.
