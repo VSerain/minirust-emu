@@ -111,6 +111,10 @@ pub struct Soc {
     /// Exploration mode: per (core, register, code address), reads, writes and
     /// the last value written.
     pub record: bool,
+    /// Watched RAM range [lo, hi): writes counted per core, with the lowest and highest
+    /// address each core touched (REPL `watch` / `watched`).
+    pub watch: (u32, u32),
+    pub watch_hits: [(u64, u32, u32); 2],
     pub access: BTreeMap<(u8, u32, u32), (u64, u64, u32)>,
     pub log: Vec<String>,
     /// Accesses outside the RAM and outside every block the stock firmware uses: on the real
@@ -170,6 +174,18 @@ pub struct Soc {
 }
 
 impl Soc {
+    #[inline(always)]
+    fn note_watch(&mut self, core: u8, a: u32) {
+        if a >= self.watch.0 && a < self.watch.1 {
+            let hit = &mut self.watch_hits[(core & 1) as usize];
+            hit.0 += 1;
+            hit.1 = hit.1.min(a);
+            hit.2 = hit.2.max(a);
+        }
+    }
+}
+
+impl Soc {
     pub fn new(img: &Image, variant: Variant) -> Self {
         let mut gpio: [Gpio; 3] = Default::default();
         gpio[0].input |= SD_DETECT;
@@ -217,6 +233,8 @@ impl Soc {
             pc: 0,
             trace_mmio: false,
             record: false,
+            watch: (0, 0),
+            watch_hits: [(0, u32::MAX, 0); 2],
             access: BTreeMap::new(),
             log: Vec::new(),
             unknown: BTreeMap::new(),
@@ -918,6 +936,7 @@ impl Bus for Soc {
     }
     #[inline(always)]
     fn write8(&mut self, core: u8, a: u32, v: u8) {
+        self.note_watch(core, a);
         if let Some(p) = self.ram_mut(a) {
             *p = v;
             return;
@@ -932,6 +951,7 @@ impl Bus for Soc {
     }
     #[inline(always)]
     fn write16(&mut self, core: u8, a: u32, v: u16) {
+        self.note_watch(core, a);
         let o = a.wrapping_sub(RAM0_BASE) as usize;
         if o + 1 < RAM0_SIZE {
             self.ram0[o..o + 2].copy_from_slice(&v.to_le_bytes());
@@ -953,6 +973,7 @@ impl Bus for Soc {
     }
     #[inline(always)]
     fn write32(&mut self, core: u8, a: u32, v: u32) {
+        self.note_watch(core, a);
         let o = a.wrapping_sub(RAM0_BASE) as usize;
         if o + 3 < RAM0_SIZE {
             self.ram0[o..o + 4].copy_from_slice(&v.to_le_bytes());

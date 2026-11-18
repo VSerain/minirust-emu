@@ -218,6 +218,17 @@ fn repl(m: &mut Machine) {
                 disk.writes = 0;
                 m.soc.insert_sd_disk(disk);
             }
+            // watch LO HI: count RAM writes in [LO, HI) per core; watched prints the counts.
+            Some("watch") => {
+                let hex = |t: &str| u32::from_str_radix(t.trim_start_matches("0x"), 16).unwrap();
+                m.soc.watch = (hex(f[1]), hex(f[2]));
+                m.soc.watch_hits = [(0, u32::MAX, 0); 2];
+            }
+            Some("watched") => {
+                for (core, (count, lo, hi)) in m.soc.watch_hits.iter().enumerate() {
+                    note += &format!(" core{core}: {count} writes {lo:08x}..{hi:08x}");
+                }
+            }
             // sdout: take the microSD card out.
             Some("sdout") => m.soc.eject_sd(),
             // usb 0|1: plug or unplug the USB cable.
