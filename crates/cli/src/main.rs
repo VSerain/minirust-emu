@@ -76,6 +76,19 @@ fn repl(m: &mut Machine) {
                 m.set_key(k, false);
             }
             // pc: where core 0 is, and whether it sleeps.
+            // pcsample SECONDS FILE: where core 0 runs, sampled every 2000 cycles, as
+            // « address count » lines (map them to functions with nm).
+            Some("pcsample") => {
+                let seconds: f64 = f[1].parse().unwrap();
+                let end = m.soc.seconds + seconds;
+                let mut counts: std::collections::BTreeMap<u32, u64> = Default::default();
+                while m.soc.seconds < end {
+                    m.run(2000);
+                    *counts.entry(m.cpu0.r[15]).or_default() += 1;
+                }
+                let o: String = counts.iter().map(|(pc, n)| format!("{pc:08x} {n}\n")).collect();
+                std::fs::write(f[2], o).unwrap();
+            }
             Some("pc") => note = format!(" {:08x} {:?}", m.cpu0.r[15], m.cpu0.halt),
             // usage: cumulated counters since power on, as JSON (see tools/perfdiff.py).
             Some("usage") => note = format!(" {}", usage_json(&m)),
