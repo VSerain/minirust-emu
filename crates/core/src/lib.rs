@@ -13,4 +13,5 @@ pub mod mpeg_window;
 pub mod panel;
 pub mod rtc;
 pub mod soc;
+pub mod usb;
 pub mod vfat;

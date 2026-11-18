@@ -229,6 +229,24 @@ fn repl(m: &mut Machine) {
                     note += &format!(" core{core}: {count} writes {lo:08x}..{hi:08x}");
                 }
             }
+            // nvic: interrupts enabled on core 0.
+            Some("nvic") => {
+                let e = m.cpu0.enabled;
+                // Indexed by exception number: IRQ n is bit n + 16.
+                let on: Vec<String> = (16..128).filter(|n| e[n / 32] >> (n % 32) & 1 != 0).map(|n| (n - 16).to_string()).collect();
+                note = format!(" {}", on.join(","));
+            }
+            // usblog FILE: every access to the USB controller so far.
+            Some("usblog") => std::fs::write(f[1], m.soc.otg.log_text()).unwrap(),
+            // serial FILE: append what the PC received on the USB serial port since last time.
+            Some("serial") => {
+                use std::io::Write;
+                let bytes = m.soc.otg.take_serial();
+                note = format!(" {} octets", bytes.len());
+                std::fs::OpenOptions::new().create(true).append(true).open(f[1]).unwrap().write_all(&bytes).unwrap();
+            }
+            // usbhost FILE: what the simulated PC saw.
+            Some("usbhost") => std::fs::write(f[1], m.soc.otg.host_log.join("\n")).unwrap(),
             // sdout: take the microSD card out.
             Some("sdout") => m.soc.eject_sd(),
             // usb 0|1: plug or unplug the USB cable.

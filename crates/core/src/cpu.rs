@@ -63,7 +63,7 @@ pub struct Cpu {
     mmfar: u32,
     bfar: u32,
     prigroup: u32,
-    enabled: [u32; 4],
+    pub enabled: [u32; 4],
     pending: [u32; 4],
     active: [u32; 4],
     prio: [u8; MAX_EXC],

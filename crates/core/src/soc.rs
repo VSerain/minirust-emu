@@ -9,6 +9,7 @@ use crate::image::Image;
 use crate::mailbox::Mailbox;
 use crate::mmc::{CardKind, Mmc};
 use crate::panel::Panel;
+use crate::usb::Otg;
 use crate::vfat::{FileSource, VolumeBuilder};
 use std::collections::BTreeMap;
 
@@ -21,6 +22,7 @@ pub const DMAC_BASE: u32 = 0x6000_0000;
 pub const SD_BASE: u32 = 0x6002_0000;
 pub const EMMC_BASE: u32 = 0x6003_0000;
 pub const VOP_BASE: u32 = 0x6007_0000;
+pub const USB_BASE: u32 = 0x6008_0000;
 pub const MAILBOX_BASE: u32 = 0x4011_0000;
 pub const I2S1_BASE: u32 = 0x4003_0000;
 pub const I2C0_BASE: u32 = 0x4004_0000;
@@ -157,6 +159,7 @@ pub struct Soc {
     pub cpu_hz: u64,
     /// True while a USB cable is plugged in.
     pub usb_cable: bool,
+    pub otg: Otg,
     /// Log reads too when tracing.
     pub trace_reads: bool,
     /// Emulated seconds, accumulated so clock changes cannot make time jump.
@@ -215,6 +218,7 @@ impl Soc {
             cycles: 0,
             cpu_hz: 96_000_000,
             usb_cable: false,
+            otg: Otg::default(),
             trace_reads: true,
             seconds: 0.0,
             audio: Vec::new(),
@@ -321,6 +325,11 @@ impl Soc {
             SYNTH_BASE => self.synth.read(off),
             MAILBOX_BASE => self.mailbox.read(off),
             UART1_BASE => self.bluetooth.read(off),
+            USB_BASE => {
+                self.otg.now = self.seconds;
+                self.otg.pc = self.pc;
+                self.otg.read(off)
+            }
             I2C0_BASE => self.i2c0.read(off),
             I2C1_BASE => {
                 self.i2c1.now = self.seconds;
@@ -387,6 +396,11 @@ impl Soc {
                 }
             }
             UART1_BASE => self.bluetooth.write(off, v, self.cycles),
+            USB_BASE => {
+                self.otg.now = self.seconds;
+                self.otg.pc = self.pc;
+                self.otg.write(off, v)
+            }
             I2C0_BASE => self.i2c0.write(off, v),
             I2C1_BASE => {
                 self.i2c1.now = self.seconds;
@@ -878,7 +892,7 @@ fn known_block(a: u32) -> bool {
             | 0x4003 | 0x4004 | 0x4005 | 0x4009 | 0x400B | 0x400C | 0x400D | 0x400F
             | 0x4011 | 0x4012 | 0x4016 | 0x4017 | 0x4018
             | 0x5001 | 0x5002 | 0x5003
-            | 0x6000 | 0x6001 | 0x6002 | 0x6003 | 0x6005 | 0x6007
+            | 0x6000 | 0x6001 | 0x6002 | 0x6003 | 0x6005 | 0x6007 | 0x6008
     )
 }
 

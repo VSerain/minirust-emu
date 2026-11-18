@@ -30,6 +30,7 @@ const IRQ_HIGH_DMAC: u32 = 40;
 const IRQ_IMDCT: u32 = 7;
 const IRQ_SYNTH: u32 = 1;
 const IRQ_MAILBOX: u32 = 9;
+const IRQ_USB: u32 = 5;
 
 /// Where the time went since power on, for comparing firmwares: exact, unlike the
 /// sampled `Monitor`. Times in emulated seconds.
@@ -234,6 +235,9 @@ impl Machine {
             self.cpu0.irq_line(IRQ_UART1, self.soc.bluetooth.irq_active());
             self.cpu0.irq_line(IRQ_I2C0, self.soc.i2c0.irq_active());
             self.cpu0.irq_line(IRQ_I2C1, self.soc.i2c1.irq_active());
+            let (seconds, cable) = (self.soc.seconds, self.soc.usb_cable);
+            self.soc.otg.tick(seconds, cable);
+            self.cpu0.irq_line(IRQ_USB, self.soc.otg.irq_active());
             self.cpu1.irq_line(IRQ_HIGH_DMAC, self.soc.dmacs[1].irq_active());
             self.soc.imdct.tick();
             self.soc.synth.tick();
