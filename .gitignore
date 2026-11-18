@@ -8,3 +8,10 @@ Read me.txt
 
 # Cache Python des outils
 __pycache__/
+
+# Sonde de démarrage assemblée
+diag/blink/*.o
+diag/blink/*.elf
+
+# Version de diagnostic du firmware
+firmware/etapes/

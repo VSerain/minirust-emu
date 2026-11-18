@@ -14,6 +14,9 @@ const SAVE_EVERY_MS = 2000;
 const SAVE_LBA = 0x42000;
 const LIBRARY_LBA = 0x42010;
 const USER_VOLUME_LBA = 0xa6000;
+// Our firmware's settings and media library (firmware/src/engine/storage/layout.rs): after
+// the stock index, before the user volume. Saved with the settings, at every change.
+const PRIVATE_LBA = 0x9a000;
 const RECORD_BYTES = 516;
 const LANGUAGE_OFFSET = 4 + 0x10; // in the first SAVE sector record
 const SHUTDOWN_LIMIT_MS = 8000;
@@ -89,7 +92,12 @@ async function saveState() {
   savedWrites = writes;
   // A restart can replace or clear `keys` while this waits.
   const { settings, volume: volumeKey } = keys;
-  await storePut(settings, exportRange(0, LIBRARY_LBA));
+  const system = exportRange(0, LIBRARY_LBA);
+  const own = exportRange(PRIVATE_LBA, USER_VOLUME_LBA);
+  const both = new Uint8Array(system.length + own.length);
+  both.set(system);
+  both.set(own, system.length);
+  await storePut(settings, both);
   const volume = exportRange(USER_VOLUME_LBA, LBA_END);
   // A rewritten partition table means a format: it must never replace a folder.
   const formatted = volume.length >= 4 && new DataView(volume.buffer).getUint32(0, true) === USER_VOLUME_LBA;

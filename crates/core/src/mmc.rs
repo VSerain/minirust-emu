@@ -26,6 +26,10 @@ pub struct Mmc {
     app_cmd: bool,
     pub trace: Vec<String>,
     pub trace_on: bool,
+    /// Carte SD de 2 Go ou moins (SDSC) : ACMD41 répond sans le bit CCS, et les commandes de
+    /// lecture et d'écriture prennent une adresse en octets. C'est le cas de la mémoire
+    /// interne du vrai 512 Mo : lue en secteurs, elle rendait des zéros et des 0xFF.
+    pub byte_addressed: bool,
 }
 
 impl Mmc {
@@ -43,6 +47,23 @@ impl Mmc {
             app_cmd: false,
             trace: Vec::new(),
             trace_on: false,
+            byte_addressed: false,
+        }
+    }
+
+    /// La mémoire interne : en SD (le 512 Mo), c'est une SDSC adressée en octets.
+    pub fn internal(kind: CardKind, disk: Disk) -> Mmc {
+        let mut mmc = Mmc::new(kind, disk);
+        mmc.byte_addressed = kind == CardKind::Sd;
+        mmc
+    }
+
+    /// Adresse reçue par une commande de lecture ou d'écriture, rendue en secteur.
+    fn sector_of(&self, arg: u32) -> u32 {
+        if self.byte_addressed {
+            arg / SECTOR as u32
+        } else {
+            arg
         }
     }
 
@@ -211,7 +232,7 @@ impl Mmc {
                 let n = (self.regs[0x20 / 4] as usize + SECTOR - 1) / SECTOR;
                 let mut buf = vec![0u8; SECTOR];
                 for i in 0..n {
-                    self.disk.read(arg + i as u32, &mut buf);
+                    self.disk.read(self.sector_of(arg) + i as u32, &mut buf);
                     let b = buf.clone();
                     self.push_bytes(&b);
                 }
@@ -223,11 +244,11 @@ impl Mmc {
             }
             (23, _) => self.respond(tran),
             (24, _) | (25, _) => {
-                self.write_lba = Some(arg);
+                self.write_lba = Some(self.sector_of(arg));
                 self.respond(tran);
                 self.commit_write();
             }
-            (41, true) if sd => self.respond(0xC0FF_8000),
+            (41, true) if sd => self.respond(if self.byte_addressed { 0x80FF_8000 } else { 0xC0FF_8000 }),
             (42, true) if sd => self.respond(tran),
             (13, true) if sd => {
                 self.push_bytes(&[0u8; 64]);

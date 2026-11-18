@@ -1,7 +1,7 @@
 //! DesignWare AHB DMA controller (DW_ahb_dmac), 8 channels, 88-byte stride.
 pub const CHANNELS: usize = 8;
 
-#[derive(Default, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Channel {
     pub sar: u32,
     pub dar: u32,
@@ -10,6 +10,20 @@ pub struct Channel {
     pub ctl_hi: u32,
     pub cfg_lo: u32,
     pub cfg_hi: u32,
+}
+
+/// Valeurs de reset du contrôleur : handshake logiciel des deux côtés (`CFG_LO` bits 10 et
+/// 11), périphériques 0. Un firmware qui ne règle pas le handshake d'un transfert vers l'I2S
+/// le voit ici rester bloqué, comme sur le vrai lecteur.
+pub const CFG_LO_RESET: u32 = 0x0000_0E00;
+pub const CFG_HI_RESET: u32 = 0x0000_0004;
+/// `CTL_LO` bit 0 : sans lui, le canal ne lève aucune interruption.
+pub const INT_EN: u32 = 1;
+
+impl Default for Channel {
+    fn default() -> Channel {
+        Channel { sar: 0, dar: 0, llp: 0, ctl_lo: 0, ctl_hi: 0, cfg_lo: CFG_LO_RESET, cfg_hi: CFG_HI_RESET }
+    }
 }
 
 #[derive(Default)]
@@ -32,8 +46,13 @@ fn masked(old: u32, v: u32) -> u32 {
 }
 
 impl Dmac {
+    /// Canaux dont `CTL_LO` autorise les interruptions.
+    fn interrupting(&self) -> u32 {
+        (0..CHANNELS).filter(|n| self.ch[*n].ctl_lo & INT_EN != 0).fold(0, |m, n| m | 1 << n)
+    }
+
     pub fn irq_active(&self) -> bool {
-        (self.raw_tfr & self.mask_tfr) | (self.raw_block & self.mask_block) != 0
+        ((self.raw_tfr & self.mask_tfr) | (self.raw_block & self.mask_block)) & self.interrupting() != 0
     }
 
     pub fn read(&self, off: u32) -> u32 {

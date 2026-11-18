@@ -2,7 +2,7 @@
 use crate::cpu::{Cpu, Halt};
 use crate::image::Image;
 use crate::monitor::Monitor;
-use crate::soc::{Soc, Variant, KEY_NONE, RAM1_BASE, USER_MBR_LBA};
+use crate::soc::{Soc, Variant, KEY_NONE, RAM1_BASE};
 
 /// GPIO2.5, active high.
 pub const POWER_KEY: u32 = 1 << 5;
@@ -161,7 +161,8 @@ impl Machine {
     /// holds its track counts and resume position next to them. The byte after
     /// those belongs to the firmware: changing it can make it format the volume.
     pub fn clear_library(&mut self) {
-        self.soc.emmc.disk.forget(SAVE_LBA + SAVE_SECTORS, USER_MBR_LBA);
+        // L'index de l'origine seulement : nos propres données suivent les réglages.
+        self.soc.emmc.disk.forget(SAVE_LBA + SAVE_SECTORS, crate::soc::PRIVATE_LBA);
         if let Some(s) = self.soc.emmc.disk.peek(SAVE_LBA) {
             let mut sector = *s;
             sector[0x2E..0x40].fill(0);

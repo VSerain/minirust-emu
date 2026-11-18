@@ -52,10 +52,14 @@ const BT_POWER: u32 = 1 << 7;
 pub const SD_DETECT: u32 = 1 << 11;
 /// LBA of the user volume's MBR on the 8 GB internal storage.
 pub const USER_MBR_LBA: u32 = 0xA6000;
+/// Données de notre firmware (réglages, médiathèque) : après l'index de l'origine, avant le
+/// volume utilisateur (`firmware/src/engine/storage/layout.rs`, zone système de 128 Mo).
+pub const PRIVATE_LBA: u32 = 0x9A000;
 pub const USER_PART_OFFSET: u32 = 0x40;
 
 pub const RAM0_BASE: u32 = 0x0300_0000;
-pub const RAM0_SIZE: usize = 0x10_0000;
+/// 640 Ko, mesurés sur un vrai lecteur par le firmware de diagnostic (au-delà : faute).
+pub const RAM0_SIZE: usize = 0xA_0000;
 pub const RAM1_BASE: u32 = 0x0100_0000;
 pub const RAM1_SIZE: usize = 0x6_0000;
 
@@ -92,6 +96,9 @@ pub struct Touch {
     pub last_pc: u32,
     pub last_write: u32,
 }
+
+/// Ce que contient la BSS au saut dans le firmware : le chargeur ne l'efface pas.
+const BSS_LEFTOVER: u8 = 0xA5;
 
 pub struct Soc {
     pub ram0: Vec<u8>,
@@ -168,7 +175,7 @@ impl Soc {
         gpio[0].input |= SD_DETECT;
         Soc {
             gpio,
-            emmc: Mmc::new(variant.card(), Disk::internal(img, variant.sectors())),
+            emmc: Mmc::internal(variant.card(), Disk::internal(img, variant.sectors())),
             sd: Mmc::new(CardKind::None, Disk::blank(0)),
             panel: Panel::new(),
             uart_out: Vec::new(),
@@ -202,7 +209,10 @@ impl Soc {
             panel_wr: false,
             ram0: vec![0; RAM0_SIZE],
             ram1: vec![0; RAM1_SIZE],
-            regs: BTreeMap::new(),
+            // Le chargeur de la puce laisse le cœur sur la PLL (CRU 0x10 bit 0) : l'origine
+            // le teste et repasse sur le quartz avant de reprogrammer la PLL. Une séquence qui
+            // l'oublie éteint la PLL qui fait tourner le cœur, et fige le vrai lecteur.
+            regs: BTreeMap::from([(CRU_BASE + 0x10, 1)]),
             touched: BTreeMap::new(),
             pc: 0,
             trace_mmio: false,
@@ -217,13 +227,16 @@ impl Soc {
 
     /// What the boot ROM does: place modules 0 and 1 (the resident kernel and
     /// the init overlay `main` calls straight away), return the entry (SP, PC).
+    /// Their BSS is left dirty, as on the real player.
     pub fn boot_load(&mut self, img: &Image) -> (u32, u32) {
         for m in img.modules.iter().take(2) {
             let code = img.slice(m.code_load, m.code_len).to_vec();
             let data = img.slice(m.data_load, m.data_len).to_vec();
             self.poke(m.code_exec, &code);
             self.poke(m.data_exec, &data);
-            self.poke(m.bss_exec, &vec![0; m.bss_len as usize]);
+            // Le chargeur ne remet pas la BSS à zéro : l'origine le fait elle-même dans son
+            // premier code. Un motif non nul fait échouer ici un firmware qui l'oublierait.
+            self.poke(m.bss_exec, &vec![BSS_LEFTOVER; m.bss_len as usize]);
         }
         let m = img.modules[0];
         let sp = self.peek32(m.data_exec);
@@ -447,6 +460,12 @@ impl Soc {
         self.gpio[0].input &= !SD_DETECT;
     }
 
+    /// Insert a card holding a raw disk image (any file system: exFAT, FAT16...).
+    pub fn insert_sd_disk(&mut self, disk: Disk) {
+        self.sd = Mmc::new(CardKind::Sd, disk);
+        self.gpio[0].input &= !SD_DETECT;
+    }
+
     /// Take the card out of the slot.
     pub fn eject_sd(&mut self) {
         self.sd = Mmc::new(CardKind::None, Disk::blank(0));
@@ -605,6 +624,13 @@ impl Soc {
                 return;
             }
             if c.dar == I2S_TXDR {
+                // Le vrai DMA n'avance vers l'I2S qu'avec son handshake matériel, le n° 2 :
+                // relevé sur l'origine (`CFG_LO` bit 10 à 0, `CFG_HI` = 0x1007).
+                let hardware = c.cfg_lo >> 10 & 1 == 0;
+                if !hardware || c.cfg_hi >> 11 & 0xF != I2S_TX_HANDSHAKE {
+                    self.warnings.insert("DMA vers l'I2S sans son handshake materiel n.2 (CFG_LO bit 10, CFG_HI)");
+                    return;
+                }
                 // The port drains at the sample rate, which paces the channel.
                 match self.i2s_busy[n] {
                     None => {
@@ -803,13 +829,21 @@ impl Soc {
         if !self.model_write(a, v) {
             self.regs.insert(a, v);
         }
-        if self.trace_mmio && a < TRACE_BELOW {
+        // Les registres des contrôleurs de stockage (pas leur FIFO) aussi : peu nombreux.
+        let storage = (a & 0xFFFE_0000 == 0x6002_0000) && a & 0xFFFF < 0x100;
+        // Le DMA du cœur 0 aussi : sa configuration (handshake, sens) ne se voit pas ailleurs.
+        let dma = a & 0xFFFF_F000 == 0x6000_0000;
+        // Les réglages du VOP, sans le flot des commandes et des pixels.
+        let vop = a & 0xFFFF_0000 == VOP_BASE && !matches!(a & 0xFFFF, 0x00 | 0x28 | 0x2C);
+        if self.trace_mmio && (a < TRACE_BELOW || storage || dma || vop) {
             self.log.push(format!("[{core}] {pc:08x} W {a:08x} = {v:08x} @{:.4}", self.seconds));
         }
     }
 }
 
 const UNKNOWN_LIMIT: usize = 4096;
+/// Numéro de handshake de l'émission I2S1 sur le DMA du cœur 0.
+const I2S_TX_HANDSHAKE: u32 = 2;
 const GRF_BASE: u32 = 0x5001_0000;
 /// CRU clock gates, then soft resets: a set bit stops the clock or holds the block.
 const CRU_GATES: u32 = CRU_BASE + 0x80;

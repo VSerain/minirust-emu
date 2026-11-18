@@ -496,6 +496,8 @@ impl Cpu {
             }
             0xE000_E014 => self.syst_load,
             0xE000_E018 => self.syst_val,
+            // STCALIB : sur le vrai lecteur, référence déclarée mais sous 50 kHz (le diagnostic
+            // affiche « REF 0.0 MHZ ») et mesure impossible ; valeur exacte encore inconnue.
             0xE000_E01C => 0x4000_0000 | 24_000_000 / 100,
             0xE000_E100..=0xE000_E10C => self.ext_word(&self.enabled.clone(), a - 0xE000_E100),
             0xE000_E180..=0xE000_E18C => self.ext_word(&self.enabled.clone(), a - 0xE000_E180),
@@ -512,7 +514,8 @@ impl Cpu {
                 }
                 v
             }
-            0xE000_ED00 => 0x412F_C231,
+            // Cortex-M3 r2p0, lu sur un vrai lecteur par le firmware de diagnostic.
+            0xE000_ED00 => 0x412F_C230,
             0xE000_ED04 => {
                 let mut v = self.exc as u32;
                 if self.pending[0] >> EXC_PENDSV & 1 != 0 {

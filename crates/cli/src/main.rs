@@ -201,6 +201,25 @@ fn repl(m: &mut Machine) {
                     m.soc.gpio[port].input &= !(1 << pin);
                 }
             }
+            // sdin DIR: insert a microSD card holding that folder, while running.
+            Some("sdin") => {
+                let (b, src) = folder(f[1], "SD");
+                m.soc.insert_sd(4 * 1024 * 1024 * 2, b, src);
+            }
+            // sdraw FILE: insert a microSD card holding a raw disk image (exFAT, FAT16...).
+            Some("sdraw") => {
+                let bytes = std::fs::read(f[1]).unwrap();
+                let mut disk = echo_core::disk::Disk::blank((bytes.len() / 512) as u32);
+                for (lba, sector) in bytes.chunks_exact(512).enumerate() {
+                    if sector.iter().any(|b| *b != 0) {
+                        disk.write(lba as u32, sector);
+                    }
+                }
+                disk.writes = 0;
+                m.soc.insert_sd_disk(disk);
+            }
+            // sdout: take the microSD card out.
+            Some("sdout") => m.soc.eject_sd(),
             // usb 0|1: plug or unplug the USB cable.
             Some("usb") => m.soc.usb_cable = f[1] == "1",
             // bt TEXT: send a frame from the simulated headset.
