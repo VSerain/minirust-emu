@@ -73,6 +73,16 @@ PARCOURS = {
                   + shot('recherche') + wait(3) + shot('trouves') + wait(1.1) + shot('defile') + keys(DOWN, 1, 0.6) + shot('deuxieme')
                   + keys(PLAY, 1, 0.3) + shot('connexion') + wait(4) + shot('appaire') + keys(PLAY, 1, 1) + shot('question')
                   + keys(BACK, 1, 1) + shot('annule') + keys(BACK, 1, 1.5) + shot('retour') + keys(BACK, 1, 1.5) + shot('menu')),
+    'mediatheque': (['--sd'], START + keys(PLAY, 1, 2) + shot('entree') + keys(DOWN, 1) + shot('toutes') + keys(DOWN, 1) + shot('artistes')
+                    + keys(DOWN, 5) + shot('mise_a_jour') + keys(DOWN, 1) + shot('retour_haut') + keys(DOWN, 2) + keys(PLAY, 1, 1.5)
+                    + shot('artistes_liste') + keys(DOWN, 3) + shot('artistes_bas') + wait(1.2) + shot('defile') + keys(DOWN, 4) + shot('page2')
+                    + keys(PLAY, 1, 1.5) + shot('albums') + keys(DOWN, 1) + keys(PLAY, 1, 1.5) + shot('pistes') + keys(PLAY, 1, 4) + shot('lecture')
+                    + keys(BACK, 1, 2) + shot('retour_pistes') + keys(BACK, 1, 1.5) + shot('retour_albums') + keys(BACK, 1, 1.5) + shot('retour_artistes')
+                    + keys(BACK, 1, 1.5) + shot('retour_rubriques') + keys(DOWN, 4) + keys(PLAY, 1, 1.5) + shot('listes') + keys(PLAY, 1, 2)
+                    + shot('liste_ouverte') + keys(DOWN, 1) + shot('liste_bas') + keys(BACK, 1, 1.5) + shot('listes_retour') + keys(BACK, 1, 1.5)
+                    + keys(UP, 1) + keys(PLAY, 1, 2) + shot('dossiers') + keys(BACK, 1, 1.5) + shot('dossiers_retour') + keys(BACK, 1, 1.5) + shot('accueil')),
+    'mediatheque_vide': ([], START + keys(PLAY, 1, 2) + shot('entree') + keys(DOWN, 1) + keys(PLAY, 1, 0.8) + shot('message') + wait(2.5)
+                         + shot('apres') + keys(DOWN, 1) + shot('artistes') + keys(BACK, 1, 1.5) + shot('accueil')),
 }
 
 
