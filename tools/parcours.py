@@ -83,6 +83,17 @@ PARCOURS = {
                     + keys(UP, 1) + keys(PLAY, 1, 2) + shot('dossiers') + keys(BACK, 1, 1.5) + shot('dossiers_retour') + keys(BACK, 1, 1.5) + shot('accueil')),
     'mediatheque_vide': ([], START + keys(PLAY, 1, 2) + shot('entree') + keys(DOWN, 1) + keys(PLAY, 1, 0.8) + shot('message') + wait(2.5)
                          + shot('apres') + keys(DOWN, 1) + shot('artistes') + keys(BACK, 1, 1.5) + shot('accueil')),
+    'accueil': (['--sd'], START + shot('musique') + keys(DOWN, 1, 0.6) + shot('reglages_musique') + keys(DOWN, 1, 0.6) + shot('systeme')
+                + keys(DOWN, 1, 0.6) + shot('fichiers') + keys(DOWN, 1, 0.6) + shot('mediatheque') + keys(UP, 3, 0.6) + shot('retour')
+                + keys(PLAY, 1, 1.5) + keys(BACK, 1, 1.5) + shot('apres_menu')),
+    'egaliseur': ([], MUSIC_SETTINGS + keys(DOWN, 3) + keys(PLAY, 1, 1.5) + keys(UP, 1) + keys(PLAY, 1, 1.5) + shot('ouvert')
+                  + keys(UP, 3, 0.3) + shot('plus') + keys(MENU, 1, 0.5) + shot('bande2') + keys(DOWN, 2, 0.3) + shot('moins')
+                  + [('key', UP, 1.5, 0.3)] + shot('repete') + keys(MENU, 4, 0.4) + shot('tour') + keys(BACK, 1, 1.5) + shot('abandon')
+                  + keys(PLAY, 1, 1.5) + keys(DOWN, 1, 0.3) + keys(PLAY, 1, 1.5) + shot('enregistre') + keys(BACK, 1, 1.5) + shot('menu')),
+    'heure': ([], SYSTEM + keys(DOWN, 3) + keys(PLAY, 1, 1.5) + keys(DOWN, 1) + keys(PLAY, 1, 1.5) + shot('ouvert') + keys(MENU, 1, 0.8)
+              + shot('annee') + keys(UP, 2, 0.3) + shot('annee_plus') + keys(MENU, 1, 0.8) + shot('mois') + keys(DOWN, 1, 0.3) + shot('mois_moins')
+              + [('key', MENU, 1.2, 0.5)] + shot('retour_annee') + keys(MENU, 4, 0.8) + shot('minute') + [('key', UP, 1.5, 0.3)] + shot('minute_repete')
+              + keys(PLAY, 1, 1.5) + shot('valide') + keys(BACK, 1, 1.5) + shot('menu')),
 }
 
 
