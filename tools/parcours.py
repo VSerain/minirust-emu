@@ -94,6 +94,11 @@ PARCOURS = {
               + shot('annee') + keys(UP, 2, 0.3) + shot('annee_plus') + keys(MENU, 1, 0.8) + shot('mois') + keys(DOWN, 1, 0.3) + shot('mois_moins')
               + [('key', MENU, 1.2, 0.5)] + shot('retour_annee') + keys(MENU, 4, 0.8) + shot('minute') + [('key', UP, 1.5, 0.3)] + shot('minute_repete')
               + keys(PLAY, 1, 1.5) + shot('valide') + keys(BACK, 1, 1.5) + shot('menu')),
+    'lecture_complete': (['--sd'], PLAYING + wait(1.1) + shot('defile') + keys(PLAY, 1, 1) + shot('pause') + wait(1.5) + shot('pause_tenue')
+                         + keys(PLAY, 1, 1) + shot('reprise') + [('key', DOWN, 2.0, 1.0)] + shot('avance') + wait(1) + shot('apres_avance')
+                         + [('key', DOWN, 0.1, 0.1), ('key', DOWN, 0.1, 2.5)] + shot('suivant') + keys(MENU, 1, 1.5) + shot('menu')
+                         + keys(BACK, 1, 2) + shot('retour_menu') + keys(MENU, 1, 1.5) + keys(PLAY, 1, 1.5) + keys(UP, 1, 0.5) + keys(PLAY, 1, 1)
+                         + keys(BACK, 1, 0.8) + keys(BACK, 1, 3) + shot('pochette') + wait(4) + shot('pochette_tard') + keys(BACK, 1, 2) + shot('liste')),
 }
 
 
