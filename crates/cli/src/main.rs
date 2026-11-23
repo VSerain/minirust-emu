@@ -271,6 +271,19 @@ fn repl(m: &mut Machine) {
                 }
                 note = format!(" {} octets", bytes.len());
             }
+            // msc HEX: the PC sends these bytes (a CBW, or data) to the mass storage endpoint.
+            Some("msc") => {
+                let hex: String = f[1..].concat();
+                let bytes: Vec<u8> = (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect();
+                m.soc.otg.send_to_storage(&bytes);
+            }
+            // mscget FILE: append, as hex, what the PC received from the mass storage endpoint.
+            Some("mscget") => {
+                let bytes = m.soc.otg.take_storage();
+                note = format!(" {} octets", bytes.len());
+                let hex: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+                std::fs::OpenOptions::new().create(true).append(true).open(f[1]).unwrap().write_all(format!("{hex}\n").as_bytes()).unwrap();
+            }
             // usbhost FILE: what the simulated PC saw.
             Some("usbhost") => std::fs::write(f[1], m.soc.otg.host_log.join("\n")).unwrap(),
             // sdout: take the microSD card out.

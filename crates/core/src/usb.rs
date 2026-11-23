@@ -87,6 +87,7 @@ const ENDPOINT: u8 = 5;
 const INTERFACE: u8 = 4;
 const CLASS_CDC: u8 = 2;
 const CLASS_CDC_DATA: u8 = 0x0A;
+const CLASS_STORAGE: u8 = 0x08;
 const SET_LINE_CODING: u8 = 0x20;
 const SET_CONTROL_LINE_STATE: u8 = 0x22;
 const ADDRESS: u16 = 5;
@@ -154,6 +155,9 @@ pub struct Otg {
     /// Bulk endpoints found in the configuration descriptor (CDC data interface).
     bulk_in: Option<usize>,
     bulk_out: Option<usize>,
+    /// Bulk endpoints of a mass storage interface (class 08), if any.
+    storage_in: Option<usize>,
+    storage_out: Option<usize>,
     /// Bytes the PC received on each IN endpoint after configuration, and waiting OUT data.
     pub received: [Vec<u8>; ENDPOINTS],
     pending_out: [VecDeque<Vec<u8>>; ENDPOINTS],
@@ -183,6 +187,8 @@ impl Default for Otg {
             queue: VecDeque::new(),
             bulk_in: None,
             bulk_out: None,
+            storage_in: None,
+            storage_out: None,
             received: Default::default(),
             pending_out: Default::default(),
             out_used: [false; ENDPOINTS],
@@ -480,7 +486,7 @@ impl Otg {
             }
             Host::Running { .. } => self.advance_request(),
             Host::Configured => {
-                if let Some(ep) = self.bulk_out {
+                for ep in [self.bulk_out, self.storage_out].into_iter().flatten() {
                     let ctl = self.reg(DOEPCTL + EP_STRIDE * ep as u32);
                     if ctl & EPENA != 0 && !self.out_used[ep] {
                         if let Some(data) = self.pending_out[ep].pop_front() {
@@ -489,7 +495,7 @@ impl Otg {
                         }
                     }
                 }
-                if let Some(ep) = self.bulk_in {
+                for ep in [self.bulk_in, self.storage_in].into_iter().flatten() {
                     self.send_in(ep);
                 }
             }
@@ -546,7 +552,7 @@ impl Otg {
     fn host_takes_in(&self, n: usize) -> bool {
         match &self.host {
             Host::Running { stage, .. } if n == 0 => matches!(stage, Stage::DataIn | Stage::StatusIn),
-            Host::Configured => Some(n) == self.bulk_in || n == 0,
+            Host::Configured => Some(n) == self.bulk_in || Some(n) == self.storage_in || n == 0,
             _ => false,
         }
     }
@@ -663,6 +669,13 @@ impl Otg {
                             self.bulk_out = Some(n);
                         }
                     }
+                    if class == CLASS_STORAGE && d[3] & 3 == 2 {
+                        if address & 0x80 != 0 {
+                            self.storage_in = Some(n);
+                        } else {
+                            self.storage_out = Some(n);
+                        }
+                    }
                 }
                 _ => {}
             }
@@ -682,6 +695,20 @@ impl Otg {
         if let Some(ep) = self.bulk_out {
             self.pending_out[ep].push_back(data.to_vec());
         }
+    }
+
+    /// Bytes for the mass storage bulk OUT endpoint (a CBW, or data), one packet per 512 bytes.
+    pub fn send_to_storage(&mut self, data: &[u8]) {
+        if let Some(ep) = self.storage_out {
+            for chunk in data.chunks(512) {
+                self.pending_out[ep].push_back(chunk.to_vec());
+            }
+        }
+    }
+
+    /// Everything the PC received on the mass storage bulk IN endpoint, since the last call.
+    pub fn take_storage(&mut self) -> Vec<u8> {
+        self.storage_in.map(|ep| std::mem::take(&mut self.received[ep])).unwrap_or_default()
     }
 
     /// Everything the PC received on the bulk IN endpoint, since the last call.
