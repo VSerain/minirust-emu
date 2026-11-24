@@ -90,6 +90,40 @@ fn repl(m: &mut Machine) {
                 std::fs::write(f[2], o).unwrap();
             }
             Some("pc") => note = format!(" {:08x} {:?}", m.cpu0.r[15], m.cpu0.halt),
+            // minsp STEPS: step core 0 and report the lowest stack pointer, with the call
+            // chain at that moment (return addresses found on the stack, for addr2line).
+            Some("minsp") => {
+                let limit: u64 = f[1].parse().unwrap();
+                let (mut low, mut at, mut words) = (u32::MAX, 0, Vec::new());
+                for _ in 0..limit {
+                    let sp = m.cpu0.r[13];
+                    if sp < low && sp > 0x0300_0000 {
+                        low = sp;
+                        at = m.cpu0.r[15];
+                        words = (0..1200).map(|i| m.soc.peek32(sp + 4 * i)).filter(|w| (0x0305_0001..0x0307_8000).contains(w) && w & 1 == 1).collect();
+                    }
+                    m.run(1);
+                }
+                note = format!(" low {low:08x} pc {at:08x} chain {}", words.iter().map(|w| format!("{w:08x}")).collect::<Vec<_>>().join(" "));
+            }
+            // catch STEPS: step core 0 until its PC leaves the firmware (below 0x01000000),
+            // then print the last states (pc lr sp exception primask) leading there.
+            Some("catch") => {
+                let limit: u64 = f[1].parse().unwrap();
+                let mut last: std::collections::VecDeque<String> = Default::default();
+                let mut caught = false;
+                for _ in 0..limit {
+                    let state = format!("{:08x} lr {:08x} sp {:08x} exc {} pm {} r0 {:08x} r1 {:08x} r2 {:08x} r3 {:08x}",
+                        m.cpu0.r[15], m.cpu0.r[14], m.cpu0.r[13], m.cpu0.exc, m.cpu0.primask, m.cpu0.r[0], m.cpu0.r[1], m.cpu0.r[2], m.cpu0.r[3]);
+                    if last.back() != Some(&state) {
+                        last.push_back(state);
+                        if last.len() > 400 { last.pop_front(); }
+                    }
+                    if m.cpu0.r[15] < 0x0100_0000 { caught = true; break; }
+                    m.run(1);
+                }
+                note = format!(" caught={caught}\n{}", last.iter().cloned().collect::<Vec<_>>().join("\n"));
+            }
             // usage: cumulated counters since power on, as JSON (see tools/perfdiff.py).
             Some("usage") => note = format!(" {}", usage_json(&m)),
             Some("press") => {
