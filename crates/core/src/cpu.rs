@@ -499,6 +499,9 @@ impl Cpu {
             // STCALIB : sur le vrai lecteur, référence déclarée mais sous 50 kHz (le diagnostic
             // affiche « REF 0.0 MHZ ») et mesure impossible ; valeur exacte encore inconnue.
             0xE000_E01C => 0x4000_0000 | 24_000_000 / 100,
+            // DWT_CTRL, relevé sur le vrai lecteur : quatre comparateurs, et ni compteur de
+            // cycles (NOCYCCNT) ni compteurs de profil.
+            0xE000_1000 => 0x4F00_0000,
             0xE000_E100..=0xE000_E10C => self.ext_word(&self.enabled.clone(), a - 0xE000_E100),
             0xE000_E180..=0xE000_E18C => self.ext_word(&self.enabled.clone(), a - 0xE000_E180),
             0xE000_E200..=0xE000_E20C => self.ext_word(&self.pending.clone(), a - 0xE000_E200),
