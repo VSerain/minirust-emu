@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Echo Mini Emulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23e8394a'/%3E%3Ccircle cx='5' cy='8' r='2' fill='%23fff'/%3E%3Ccircle cx='11' cy='8' r='2' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <main>
@@ -69,6 +69,12 @@
   <section class="panel" aria-label="Configuration">
     <h1>Echo Mini Emulator</h1>
 
+    <div id="welcome" class="welcome" hidden>
+      <p>Le lecteur démarre avec <strong id="welcome-version">le dernier firmware minirust</strong>.
+        Ajoute ta musique pour l'écouter : elle reste dans ton navigateur, rien n'est envoyé.</p>
+      <label class="button primary-button">Choisir mon dossier de musique…<input id="welcome-music" type="file" webkitdirectory hidden></label>
+    </div>
+
     <label id="drop" class="drop" for="firmware">
       <input id="firmware" type="file" accept=".img,.IMG" hidden>
       <strong id="fw-name">Dépose un firmware .IMG</strong>
@@ -121,7 +127,7 @@
     throw new Error('page ouverte en file://');
   }
 </script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 <script src="monitor.js?v=17"></script>
 </body>
 </html>

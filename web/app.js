@@ -215,6 +215,7 @@ worker.onmessage = ({ data }) => {
   if (data.type === 'ready') {
     state.ready = true;
     refreshButton();
+    if (state.firmware && !state.running) start();
   } else if (data.type === 'booted') {
     state.running = true;
     state.off = false;
@@ -334,6 +335,50 @@ function changeInternal() {
 
 bindFolder('internal', 'Vide', [], changeInternal);
 bindFolder('sd', 'Pas de carte', null, changeCard);
+
+/**
+ * A page published with a firmware next to it (the minirust site does this with its latest
+ * release) starts that one, unless a firmware was already chosen. `default-firmware.json`
+ * names it: `{ "name": "MINIRUST.IMG", "url": "firmware/MINIRUST.IMG.gz", "version": "0.1.0" }`,
+ * the image gzipped. Without that file, the page waits for a firmware as before.
+ */
+async function loadDefaultFirmware() {
+  let info;
+  try {
+    const answer = await fetch('default-firmware.json', { cache: 'no-cache' });
+    if (!answer.ok) return;
+    info = await answer.json();
+  } catch {
+    return;
+  }
+  say(`Chargement de minirust ${info.version}…`);
+  try {
+    const answer = await fetch(info.url);
+    if (!answer.ok) throw new Error(answer.statusText);
+    const image = await new Response(answer.body.pipeThrough(new DecompressionStream('gzip'))).blob();
+    if (state.firmware) return;
+    $('welcome-version').textContent = `minirust ${info.version}`;
+    $('welcome').hidden = false;
+    await chooseFirmware(new File([image], info.name), true);
+    start();
+  } catch (error) {
+    say(`Le firmware par défaut n'a pas pu être chargé (${error.message}) : dépose un firmware .IMG.`, true);
+  }
+}
+
+// The welcome button fills the microSD card: no capacity limit there, unlike the internal memory.
+$('welcome-music').addEventListener('change', () => {
+  const input = $('welcome-music');
+  const { files, label, skipped } = readFolder(input);
+  if (!files.length) return;
+  state.sd = files;
+  $('sd-info').textContent = describe(files, label, skipped);
+  $('sd-clear').hidden = false;
+  if (state.running) changeCard();
+  else start();
+});
+
+loadDefaultFirmware();
 
 for (const radio of document.querySelectorAll('input[name=model]')) {
   radio.addEventListener('change', start);
