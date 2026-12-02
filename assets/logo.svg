@@ -1,11 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="minirust">
   <rect width="512" height="512" rx="112" fill="#0f1115"/>
-  <rect x="148" y="64" width="216" height="384" rx="52" fill="#1b1f28" stroke="#e2553a" stroke-width="16"/>
-  <rect x="184" y="104" width="144" height="128" rx="16" fill="#e2553a"/>
-  <rect x="206" y="176" width="20" height="36" rx="6" fill="#ffffff"/>
-  <rect x="235" y="132" width="20" height="80" rx="6" fill="#ffffff"/>
-  <rect x="264" y="156" width="20" height="56" rx="6" fill="#ffffff"/>
-  <rect x="293" y="144" width="20" height="68" rx="6" fill="#ffffff" opacity="0.75"/>
-  <circle cx="256" cy="340" r="62" fill="none" stroke="#e7e9ee" stroke-width="14"/>
-  <circle cx="256" cy="340" r="16" fill="#e2553a"/>
+  <!-- boutons sur la tranche du haut -->
+  <rect x="96" y="118" width="64" height="30" rx="10" fill="#b8432c"/>
+  <rect x="176" y="118" width="40" height="30" rx="10" fill="#b8432c"/>
+  <rect x="352" y="118" width="64" height="30" rx="10" fill="#b8432c"/>
+  <!-- boîtier, à l'horizontale -->
+  <rect x="48" y="136" width="416" height="264" rx="38" fill="#e2553a"/>
+  <!-- écran large -->
+  <rect x="76" y="164" width="360" height="172" rx="16" fill="#0f1115"/>
+  <!-- bobines -->
+  <path d="M188 214 H324" stroke="#59617a" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="188" cy="246" r="38" fill="#1b1f28" stroke="#e7e9ee" stroke-width="10"/>
+  <circle cx="324" cy="246" r="38" fill="#1b1f28" stroke="#e7e9ee" stroke-width="10"/>
+  <circle cx="188" cy="246" r="11" fill="#e2553a"/>
+  <circle cx="324" cy="246" r="11" fill="#e2553a"/>
+  <!-- avancement -->
+  <rect x="108" y="304" width="296" height="8" rx="4" fill="#262b36"/>
+  <rect x="108" y="304" width="124" height="8" rx="4" fill="#e2553a"/>
+  <!-- bande du bas -->
+  <rect x="196" y="358" width="120" height="12" rx="6" fill="#f6b3a4"/>
 </svg>
