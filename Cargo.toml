@@ -1,7 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/cli", "crates/wasm", "sdk"]
-exclude = ["firmware", "diag"]
+members = ["crates/core", "crates/cli", "crates/wasm"]
 
 [profile.release]
 opt-level = 3
