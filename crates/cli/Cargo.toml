@@ -1,12 +1,12 @@
 [package]
-name = "echo-cli"
+name = "minirust-emu"
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 
 [[bin]]
-name = "echo-cli"
+name = "minirust-emu"
 path = "src/main.rs"
 
 [dependencies]
-echo-core = { path = "../core" }
+minirust-emu-core = { path = "../core" }

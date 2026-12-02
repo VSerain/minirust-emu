@@ -50,7 +50,7 @@ def scenarios(scale):
 
 class Emulator:
     def __init__(self, image, internal):
-        cmd = ['./target/release/echo-cli', image, '0', '--repl']
+        cmd = ['./target/release/minirust-emu', image, '0', '--repl']
         if internal:
             cmd += ['--internal', internal]
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)

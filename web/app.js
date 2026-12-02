@@ -110,7 +110,7 @@ async function chooseFirmware(file, quiet = false) {
   if (!file) return;
   const name = file.name.toUpperCase();
   if (name.startsWith('MINI')) setModel(512);
-  else if (name.startsWith('HIFIEC')) setModel(8192);
+  else if (name.startsWith('HIFI')) setModel(8192);
   state.firmware = await file.arrayBuffer();
   state.firmwareId = `${file.name}:${file.size}`;
   $('fw-name').textContent = file.name;

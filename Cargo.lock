@@ -3,19 +3,19 @@
 version = 3
 
 [[package]]
-name = "echo-cli"
+name = "minirust-emu"
 version = "0.1.0"
 dependencies = [
- "echo-core",
+ "minirust-emu-core",
 ]
 
 [[package]]
-name = "echo-core"
+name = "minirust-emu-core"
 version = "0.1.0"
 
 [[package]]
-name = "echo-wasm"
+name = "minirust-emu-wasm"
 version = "0.1.0"
 dependencies = [
- "echo-core",
+ "minirust-emu-core",
 ]

@@ -1,6 +1,6 @@
 //! Runs single-instruction cases produced by tools/difftest.py and prints the
 //! resulting state so it can be compared against Unicorn.
-use echo_core::cpu::{Bus, Cpu};
+use minirust_emu_core::cpu::{Bus, Cpu};
 use std::io::{Read, Write};
 
 const BASE: u32 = 0x0100_0000;
@@ -55,7 +55,7 @@ fn main() {
             cpu.c = fl >> 29 & 1 != 0; cpu.v = fl >> 28 & 1 != 0;
             cpu.r[14] = 0x0100_1001;
             cpu.step(&mut m);
-            let crashed = cpu.halt == echo_core::cpu::Halt::Crashed;
+            let crashed = cpu.halt == minirust_emu_core::cpu::Halt::Crashed;
             let mut sum: u32 = 0;
             for (a, (x, y)) in m.0.iter().zip(base.iter()).enumerate() {
                 if x != y { sum = sum.wrapping_mul(31).wrapping_add(a as u32 ^ (*x as u32) << 16); }

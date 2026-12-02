@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Differential test: random Thumb-2 instructions, Unicorn vs echo-core."""
+"""Differential test: random Thumb-2 instructions, Unicorn vs minirust-emu-core."""
 import random, struct, subprocess, sys, collections
 import numpy as np
 from unicorn import *

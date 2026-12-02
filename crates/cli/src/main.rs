@@ -1,7 +1,7 @@
 //! Headless runner used to bring the firmware up.
-use echo_core::machine::Machine;
-use echo_core::soc::Variant;
-use echo_core::vfat::{FileSource, VolumeBuilder};
+use minirust_emu_core::machine::Machine;
+use minirust_emu_core::soc::Variant;
+use minirust_emu_core::vfat::{FileSource, VolumeBuilder};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
@@ -70,7 +70,7 @@ fn repl(m: &mut Machine) {
             Some("wait") => run_for(m, f[1].parse().unwrap()),
             // hold KEY SECONDS: press a key for that much emulated time, then release it.
             Some("hold") => {
-                let k = echo_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
+                let k = minirust_emu_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
                 m.set_key(k, true);
                 run_for(m, f[2].parse().unwrap());
                 m.set_key(k, false);
@@ -127,7 +127,7 @@ fn repl(m: &mut Machine) {
             // usage: cumulated counters since power on, as JSON (see tools/perfdiff.py).
             Some("usage") => note = format!(" {}", usage_json(&m)),
             Some("press") => {
-                let k = echo_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
+                let k = minirust_emu_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
                 m.set_key(k, true);
                 m.run(f.get(2).map_or(30_000_000, |s| s.parse().unwrap()));
                 m.set_key(k, false);
@@ -212,7 +212,7 @@ fn repl(m: &mut Machine) {
             }
             // key INDEX 0|1: hold or release a key without running.
             Some("key") => {
-                let k = echo_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
+                let k = minirust_emu_core::machine::Key::from_index(f[1].parse().unwrap()).unwrap();
                 m.set_key(k, f[2] == "1");
             }
             // dump ADDRESS BYTES FILE: save memory to a file.
@@ -256,7 +256,7 @@ fn repl(m: &mut Machine) {
             // sdraw FILE: insert a microSD card holding a raw disk image (exFAT, FAT16...).
             Some("sdraw") => {
                 let bytes = std::fs::read(f[1]).unwrap();
-                let mut disk = echo_core::disk::Disk::blank((bytes.len() / 512) as u32);
+                let mut disk = minirust_emu_core::disk::Disk::blank((bytes.len() / 512) as u32);
                 for (lba, sector) in bytes.chunks_exact(512).enumerate() {
                     if sector.iter().any(|b| *b != 0) {
                         disk.write(lba as u32, sector);
@@ -355,7 +355,7 @@ fn repl(m: &mut Machine) {
             }
             Some("ramuse") => {
                 let mut o = String::new();
-                for (base, ram) in [(echo_core::soc::RAM0_BASE, &m.soc.ram0), (echo_core::soc::RAM1_BASE, &m.soc.ram1)] {
+                for (base, ram) in [(minirust_emu_core::soc::RAM0_BASE, &m.soc.ram0), (minirust_emu_core::soc::RAM1_BASE, &m.soc.ram1)] {
                     for (i, page) in ram.chunks(4096).enumerate() {
                         let used = page.iter().any(|b| *b != 0);
                         o += &format!("{:08x} {}\n", base + i as u32 * 4096, used as u8);
@@ -380,7 +380,7 @@ fn repl(m: &mut Machine) {
 fn run_for(m: &mut Machine, seconds: f64) {
     let end = m.soc.seconds + seconds;
     while m.soc.seconds < end {
-        if m.run(100_000) == 0 || m.cpu0.halt == echo_core::cpu::Halt::Crashed {
+        if m.run(100_000) == 0 || m.cpu0.halt == minirust_emu_core::cpu::Halt::Crashed {
             break;
         }
     }
@@ -407,12 +407,12 @@ fn usage_json(m: &Machine) -> String {
 fn parse_date(text: &str) -> Option<i64> {
     let f: Vec<i64> = text.split(|c: char| !c.is_ascii_digit()).filter(|s| !s.is_empty()).map(|s| s.parse().ok()).collect::<Option<_>>()?;
     let [year, month, day, hour, minute, second] = f[..] else { return None };
-    Some(echo_core::rtc::to_seconds(year, month, day, hour, minute, second))
+    Some(minirust_emu_core::rtc::to_seconds(year, month, day, hour, minute, second))
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let path = args.get(1).expect("usage: echo-cli IMG [instructions]");
+    let path = args.get(1).expect("usage: minirust-emu IMG [instructions]");
     let n: u64 = args.get(2).map_or(5_000_000, |s| s.parse().unwrap());
     let trace = args.iter().any(|a| a == "--mmio");
     let name = Path::new(path).file_name().map_or(String::new(), |n| n.to_string_lossy().to_uppercase());
@@ -487,7 +487,7 @@ fn main() {
     }
     for (at, k, d) in &script {
         done += m.run(at.saturating_sub(done));
-        m.set_key(echo_core::machine::Key::from_index(*k).unwrap(), *d);
+        m.set_key(minirust_emu_core::machine::Key::from_index(*k).unwrap(), *d);
     }
     if let Some(i) = args.iter().position(|a| a == "--tail") {
         // Run to a point, then keep the last PCs before a crash.
@@ -500,7 +500,7 @@ fn main() {
             m.soc.pc = m.cpu0.r[15];
             m.cpu0.step(&mut m.soc);
             m.cpu0.tick_systick(1);
-            if m.cpu0.halt == echo_core::cpu::Halt::Crashed { break; }
+            if m.cpu0.halt == minirust_emu_core::cpu::Halt::Crashed { break; }
         }
         for (p, sp, lr, e) in ring { println!("tail {p:08x} sp={sp:08x} lr={lr:08x} exc={e}"); }
         return;

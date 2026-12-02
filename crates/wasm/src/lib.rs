@@ -1,8 +1,8 @@
 //! C ABI exported to the browser; no bindgen needed.
-use echo_core::machine::{Key, Machine};
-use echo_core::panel::{HEIGHT, WIDTH};
-use echo_core::soc::Variant;
-use echo_core::vfat::{FileSource, VolumeBuilder};
+use minirust_emu_core::machine::{Key, Machine};
+use minirust_emu_core::panel::{HEIGHT, WIDTH};
+use minirust_emu_core::soc::Variant;
+use minirust_emu_core::vfat::{FileSource, VolumeBuilder};
 
 extern "C" {
     /// Provided by the worker: copy part of a host file into wasm memory.
@@ -79,7 +79,7 @@ pub extern "C" fn echo_bt_gain() -> f32 {
 #[no_mangle]
 pub extern "C" fn echo_forget_user_volume() {
     if let Some(m) = machine() {
-        m.soc.emmc.disk.forget(echo_core::soc::USER_MBR_LBA, u32::MAX);
+        m.soc.emmc.disk.forget(minirust_emu_core::soc::USER_MBR_LBA, u32::MAX);
     }
 }
 

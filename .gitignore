@@ -1,6 +1,6 @@
 target/
 *.IMG
-web/echo.wasm
+web/minirust-emu.wasm
 out/
 
 # Cache Python des outils

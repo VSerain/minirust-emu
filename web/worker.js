@@ -136,7 +136,7 @@ async function cleanShutdown() {
 }
 
 async function load() {
-  const { instance } = await WebAssembly.instantiateStreaming(fetch('echo.wasm', { cache: 'no-store' }), {
+  const { instance } = await WebAssembly.instantiateStreaming(fetch('minirust-emu.wasm', { cache: 'no-store' }), {
     env: { host_read: hostRead },
   });
   wasm = instance.exports;

@@ -26,7 +26,7 @@ TAP = 0.1
 
 class Emulator:
     def __init__(self, image, internal, extra=()):
-        self.p = subprocess.Popen(['./target/release/echo-cli', image, '0', '--repl', '--internal', internal, *extra],
+        self.p = subprocess.Popen(['./target/release/minirust-emu', image, '0', '--repl', '--internal', internal, *extra],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
         self.marks = []
 

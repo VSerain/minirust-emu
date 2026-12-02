@@ -1,5 +1,7 @@
 # minirust-emu
 
+*Français · [English](README.en.md)*
+
 Émulateur **non officiel** du baladeur **Snowsky Echo Mini**, en Rust, dans le navigateur
 ou en ligne de commande. Il fait tourner le firmware d'origine sans modification : écran,
 boutons, son, mémoire interne, carte SD, USB, Bluetooth simulé.
@@ -44,8 +46,8 @@ remplacent ceux du lecteur. Un casque Bluetooth simulé peut s'y connecter.
 ## En ligne de commande
 
 ```sh
-cargo build --release -p echo-cli
-./target/release/echo-cli HIFIEC40.IMG 2000000000 --internal ./musique --shot ecran.ppm --wav sortie.wav
+cargo build --release -p minirust-emu
+./target/release/minirust-emu HIFIEC40.IMG 2000000000 --internal ./musique --shot ecran.ppm --wav sortie.wav
 python3 tools/ppm2png.py ecran.ppm ecran.png
 ```
 

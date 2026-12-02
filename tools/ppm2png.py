@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert a binary PPM from echo-cli into a PNG, scaled up for viewing."""
+"""Convert a binary PPM from minirust-emu into a PNG, scaled up for viewing."""
 import struct, sys, zlib
 d = open(sys.argv[1], 'rb').read()
 parts = d.split(b'\n', 3)

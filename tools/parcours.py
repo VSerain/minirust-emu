@@ -19,7 +19,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EMULATOR = os.path.join(ROOT, 'target/release/echo-cli')
+EMULATOR = os.path.join(ROOT, 'target/release/minirust-emu')
 MUSIC = os.path.expanduser('~/Musique')
 
 DOWN, UP, PLAY, MENU, BACK = 1, 2, 3, 4, 5

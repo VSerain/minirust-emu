@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drives the emulator through a tour, saving a screen and a hardware trace per step.
 
-usage: explore.py TOUR.txt OUT_DIR IMG [echo-cli options...]
+usage: explore.py TOUR.txt OUT_DIR IMG [minirust-emu options...]
 Tour lines: `key_name[!][@N] [label]` (`!` long press, `@N` capture N million instructions
 after the release instead of the usual delay), `wait N` (millions of instructions), `audio FILE` (raw 16-bit
 stereo received by the DACs so far), `touched FILE` (addresses outside the RAM accessed so far),
@@ -28,7 +28,7 @@ def png(ppm, path, scale=1):
 def main():
     tour, out, img = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
-    cmd = ['./target/release/echo-cli', img, '0', '--repl'] + sys.argv[4:]
+    cmd = ['./target/release/minirust-emu', img, '0', '--repl'] + sys.argv[4:]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
 
     def send(line):
