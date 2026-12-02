@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="minirust">
+  <rect width="512" height="512" rx="112" fill="#0f1115"/>
+  <rect x="148" y="64" width="216" height="384" rx="52" fill="#1b1f28" stroke="#e2553a" stroke-width="16"/>
+  <rect x="184" y="104" width="144" height="128" rx="16" fill="#e2553a"/>
+  <rect x="206" y="176" width="20" height="36" rx="6" fill="#ffffff"/>
+  <rect x="235" y="132" width="20" height="80" rx="6" fill="#ffffff"/>
+  <rect x="264" y="156" width="20" height="56" rx="6" fill="#ffffff"/>
+  <rect x="293" y="144" width="20" height="68" rx="6" fill="#ffffff" opacity="0.75"/>
+  <circle cx="256" cy="340" r="62" fill="none" stroke="#e7e9ee" stroke-width="14"/>
+  <circle cx="256" cy="340" r="16" fill="#e2553a"/>
+</svg>

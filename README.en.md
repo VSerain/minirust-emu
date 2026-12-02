@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="minirust-emu logo" width="128"></p>
+
 # minirust-emu
 
 *[Français](README.md) · English*
