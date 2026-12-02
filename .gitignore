@@ -15,3 +15,6 @@ diag/blink/*.elf
 
 # Version de diagnostic du firmware
 firmware/etapes/
+
+# Captures du vrai lecteur, gardées en local
+IMG_Hardware/
